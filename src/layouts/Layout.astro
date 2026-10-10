@@ -1,0 +1,23 @@
+---
+import '@/styles/global.css';
+
+interface Props {
+	title: string;
+}
+
+const { title } = Astro.props;
+---
+
+<!doctype html>
+<html lang="es">
+	<head>
+		<meta charset="UTF-8" />
+		<link rel="icon" type="image/png" href="/favicon.png" />
+		<meta name="viewport" content="width=device-width" />
+		<meta name="description" content="Sistema de soporte TI de SACOS PISCO" />
+		<title>{title} · SACOS PISCO</title>
+	</head>
+	<body>
+		<slot />
+	</body>
+</html>
