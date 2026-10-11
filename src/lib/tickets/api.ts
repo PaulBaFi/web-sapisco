@@ -41,20 +41,31 @@ type ApiResult<T> = { status: number; data: T | null };
 
 function apiUrl(path: string) {
 	const base = import.meta.env.TICKETS_API_URL;
-	if (!base) throw new Error('La API de tickets no está configurada.');
+	if (!base) {
+		console.error('[tickets-api-config]', JSON.stringify({ configured: false }));
+		throw new Error('La API de tickets no está configurada.');
+	}
 	return `${base.replace(/\/$/, '')}${path}`;
 }
 
 async function request<T>(token: string, path: string, options?: RequestInit): Promise<ApiResult<T>> {
-	const response = await fetch(apiUrl(path), {
-		...options,
-		headers: {
-			Accept: 'application/json',
-			'Content-Type': 'application/json',
-			Authorization: `Bearer ${token}`,
-			...options?.headers,
-		},
-	});
+	console.info('[tickets-api-request]', JSON.stringify({ tokenPresent: Boolean(token), path }));
+	let response: Response;
+	try {
+		response = await fetch(apiUrl(path), {
+			...options,
+			headers: {
+				Accept: 'application/json',
+				'Content-Type': 'application/json',
+				Authorization: `Bearer ${token}`,
+				...options?.headers,
+			},
+		});
+	} catch (error) {
+		console.info('[tickets-api-transport-error]', JSON.stringify({ tokenPresent: Boolean(token), path }));
+		throw error;
+	}
+	console.info('[tickets-api-response]', JSON.stringify({ tokenPresent: Boolean(token), path, httpStatus: response.status, contentType: response.headers.get('content-type') ?? null }));
 	const text = await response.text();
 	let data: T | null = null;
 	try {

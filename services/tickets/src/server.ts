@@ -66,8 +66,22 @@ async function requireAuth(request: AuthenticatedRequest, response: Response, ne
 	}
 
 	try {
+		const configured = Boolean(config());
+		if (!configured) {
+			console.error('[tickets-auth]', JSON.stringify({ route: request.path, tokenPresent: true, reason: 'configuration_missing' }));
+			response.status(503).json({ error: 'El servicio no está configurado.' });
+			return;
+		}
 		const supabase = requestClient(token);
-		const { data: userData, error: userError } = await supabase.auth.getUser(token);
+		let userData;
+		let userError;
+		try {
+			({ data: userData, error: userError } = await supabase.auth.getUser(token));
+		} catch {
+			console.error('[tickets-auth]', JSON.stringify({ route: request.path, tokenPresent: true, reason: 'supabase_auth_request_failed' }));
+			response.status(503).json({ error: 'El servicio no está disponible.' });
+			return;
+		}
 		if (userError || !userData.user) {
 			response.status(401).json({ error: 'Sesión no válida.' });
 			return;
@@ -79,7 +93,12 @@ async function requireAuth(request: AuthenticatedRequest, response: Response, ne
 			.eq('id', userData.user.id)
 			.maybeSingle();
 
-		if (profileError || !profile || !profile.activo) {
+		if (profileError) {
+			console.error('[tickets-auth]', JSON.stringify({ route: request.path, tokenPresent: true, reason: 'profile_query_failed' }));
+			response.status(503).json({ error: 'No se pudo verificar el perfil.' });
+			return;
+		}
+		if (!profile || !profile.activo) {
 			response.status(403).json({ error: 'Perfil no autorizado.' });
 			return;
 		}
@@ -87,6 +106,7 @@ async function requireAuth(request: AuthenticatedRequest, response: Response, ne
 		request.auth = { supabase, user: userData.user, profile: profile as UserProfile };
 		next();
 	} catch {
+		console.error('[tickets-auth]', JSON.stringify({ route: request.path, tokenPresent: true, reason: 'request_setup_failed' }));
 		response.status(503).json({ error: 'El servicio no está disponible.' });
 	}
 }

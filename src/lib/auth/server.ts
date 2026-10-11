@@ -14,18 +14,27 @@ export async function getAppAuthContext(context: APIContext, responseHeaders: He
 	const supabase = createSupabaseServerClient(context.request, context.cookies, responseHeaders);
 	const { data: claimsData } = await supabase.auth.getClaims();
 	const userId = claimsData?.claims?.sub;
-	if (!userId || typeof userId !== 'string') return null;
+	if (!userId || typeof userId !== 'string') {
+		console.info('[tickets-auth-context]', JSON.stringify({ claimsPresent: false, sessionPresent: false }));
+		return null;
+	}
 
 	const { data: sessionData } = await supabase.auth.getSession();
 	const accessToken = sessionData.session?.access_token;
-	if (!accessToken) return null;
+	if (!accessToken) {
+		console.info('[tickets-auth-context]', JSON.stringify({ claimsPresent: true, sessionPresent: false }));
+		return null;
+	}
 
 	const { data: profile, error } = await supabase
 		.from('usuarios')
 		.select('nombre,rol_codigo,area_id,activo')
 		.eq('id', userId)
 		.maybeSingle();
-	if (error || !profile || !profile.activo) return null;
+	if (error || !profile || !profile.activo) {
+		console.info('[tickets-auth-context]', JSON.stringify({ claimsPresent: true, sessionPresent: true, profilePresent: Boolean(profile), profileActive: profile?.activo ?? false, profileQueryError: Boolean(error) }));
+		return null;
+	}
 
 	const { data: area } = await supabase.from('areas').select('nombre').eq('id', profile.area_id).maybeSingle();
 	return {
