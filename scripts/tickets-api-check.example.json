@@ -1,0 +1,20 @@
+{
+  "apiUrl": "http://127.0.0.1:3001",
+  "supabaseUrl": "https://project-ref.supabase.co",
+  "publishableKey": "sb_publishable_REPLACE_LOCALLY",
+  "users": {
+    "solicitante": {
+      "email": "solicitante.sapisco@example.com",
+      "password": "REPLACE_LOCALLY"
+    },
+    "tecnico": {
+      "email": "tecnico.sapisco@example.com",
+      "password": "REPLACE_LOCALLY"
+    },
+    "admin": {
+      "email": "admin.sapisco@example.com",
+      "password": "REPLACE_LOCALLY"
+    }
+  },
+  "categoryId": "REPLACE_WITH_ACTIVE_CATEGORY_UUID"
+}

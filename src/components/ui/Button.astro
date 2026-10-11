@@ -1,0 +1,13 @@
+---
+interface Props {
+	type?: 'button' | 'submit';
+	variant?: 'primary' | 'secondary' | 'ghost';
+	class?: string;
+}
+
+const { type = 'button', variant = 'primary', class: className = '' } = Astro.props;
+---
+
+<button class={`button button--${variant} ${className}`} type={type}>
+	<slot />
+</button>

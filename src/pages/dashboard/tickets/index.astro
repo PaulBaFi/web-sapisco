@@ -1,0 +1,79 @@
+---
+import AppShell from '@/components/layout/AppShell.astro';
+import Layout from '@/layouts/Layout.astro';
+import { getAppAuthContext } from '@/lib/auth/server';
+import { getTickets, type TicketListItem } from '@/lib/tickets/api';
+import { applyResponseHeaders } from '@/lib/supabase/server';
+
+const responseHeaders = new Headers();
+const auth = await getAppAuthContext(Astro, responseHeaders).catch(() => null);
+if (!auth) {
+	applyResponseHeaders(Astro.response, responseHeaders);
+	return Astro.redirect('/login', 303);
+}
+
+const rawPage = Number.parseInt(Astro.url.searchParams.get('page') ?? '1', 10);
+const page = Number.isFinite(rawPage) && rawPage > 0 ? rawPage : 1;
+const pageSize = 10;
+let tickets: TicketListItem[] = [];
+let total = 0;
+let errorMessage = '';
+const result = await getTickets(auth.accessToken, page, pageSize).catch(() => ({ status: 503, data: null }));
+if (result.status === 401 || result.status === 403) {
+	applyResponseHeaders(Astro.response, responseHeaders);
+	return Astro.redirect('/login', 303);
+}
+if (result.status === 200 && result.data) {
+	tickets = result.data.items;
+	total = result.data.total;
+} else {
+	errorMessage = 'No se pudieron cargar tus tickets. Inténtalo nuevamente.';
+}
+const totalPages = Math.max(1, Math.ceil(total / pageSize));
+const formatDate = (value: string) => new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Lima' }).format(new Date(value));
+const statusLabel = (value: string) => value.replaceAll('_', ' ');
+applyResponseHeaders(Astro.response, responseHeaders);
+---
+
+<Layout title="Mis tickets">
+	<AppShell title="Mis tickets" profile={auth.profile}>
+		<div class="flex flex-col md:flex-row mb-8 mb:0 gap-8 items-center justify-between w-full">
+			<div class="page-heading">
+				<h2>Mis tickets</h2>
+				<p>Consulta los tickets registrados con tu perfil.</p>
+			</div>
+			<div class="form-actions">
+				<a class="button button--primary" href="/dashboard/tickets/nuevo">Nuevo ticket</a>
+			</div>
+		</div>
+		
+		{errorMessage && <p class="error-message" role="alert">{errorMessage}</p>}
+		{tickets.length === 0 && !errorMessage ? (
+			<section class="empty-state" aria-labelledby="empty-title">
+				<h3 id="empty-title">Aún no tienes tickets</h3>
+				<p>Registra una incidencia para solicitar soporte.</p>
+				<a class="button button--primary" href="/dashboard/tickets/nuevo">Registrar ticket</a>
+			</section>
+		) : (
+			<>
+				<div class="table-wrapper">
+					<table class="ticket-table">
+						<caption class="sr-only">Mis tickets</caption>
+						<thead><tr><th scope="col">Código</th><th scope="col">Título</th><th scope="col">Estado</th><th scope="col">Prioridad</th><th scope="col">Fecha</th></tr></thead>
+						<tbody>{tickets.map((ticket) => <tr><td><a href={`/dashboard/tickets/${ticket.id}`}>{ticket.codigo}</a></td><td>{ticket.titulo}</td><td><span class={`status-badge status-badge--${ticket.estado}`}>{statusLabel(ticket.estado)}</span></td><td>{ticket.prioridad}</td><td>{formatDate(ticket.created_at)}</td></tr>)}</tbody>
+					</table>
+				</div>
+				<div class="ticket-list-mobile" aria-label="Mis tickets">
+					{tickets.map((ticket) => <article class="ticket-card"><a href={`/dashboard/tickets/${ticket.id}`}>{ticket.codigo} · {ticket.titulo}</a><div class="ticket-card__meta"><span class={`status-badge status-badge--${ticket.estado}`}>{statusLabel(ticket.estado)}</span><span>{ticket.prioridad} · {formatDate(ticket.created_at)}</span></div></article>)}
+				</div>
+				<nav class="pagination" aria-label="Paginación de tickets">
+					<span>Página {page} de {totalPages}</span>
+					<div class="pagination__actions">
+						{page > 1 && <a class="button button--secondary" href={`/dashboard/tickets?page=${page - 1}`}>Anterior</a>}
+						{page < totalPages && <a class="button button--secondary" href={`/dashboard/tickets?page=${page + 1}`}>Siguiente</a>}
+					</div>
+				</nav>
+			</>
+		)}
+	</AppShell>
+</Layout>

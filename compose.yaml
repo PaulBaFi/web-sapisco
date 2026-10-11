@@ -2,6 +2,8 @@ services:
   tickets:
     build:
       context: ./services/tickets
+    env_file:
+      - ./services/tickets/.env.local
     environment:
       PORT: 3001
     ports:

@@ -1,0 +1,79 @@
+---
+import AppShell from '@/components/layout/AppShell.astro';
+import Button from '@/components/ui/Button.astro';
+import Layout from '@/layouts/Layout.astro';
+import type { UserProfile } from '@/lib/auth/types';
+import { applyResponseHeaders, createSupabaseServerClient } from '@/lib/supabase/server';
+
+const responseHeaders = new Headers();
+let profile: UserProfile | null = null;
+let accessMessage = '';
+
+try {
+	const supabase = createSupabaseServerClient(Astro.request, Astro.cookies, responseHeaders);
+	const { data: claimsData } = await supabase.auth.getClaims();
+	const userId = claimsData?.claims?.sub;
+
+	if (!userId || typeof userId !== 'string') {
+		applyResponseHeaders(Astro.response, responseHeaders);
+		return Astro.redirect('/login', 303);
+	}
+
+	const { data: userData, error: profileError } = await supabase
+		.from('usuarios')
+		.select('nombre, rol_codigo, area_id, activo')
+		.eq('id', userId)
+		.maybeSingle();
+
+	if (profileError) {
+		accessMessage = 'No se pudo verificar tu perfil. Contacta a administración.';
+	} else if (!userData) {
+		accessMessage = 'Tu cuenta no tiene un perfil habilitado. Contacta a administración.';
+	} else if (!userData.activo) {
+		accessMessage = 'Tu perfil está inactivo. Contacta a administración para solicitar acceso.';
+	} else {
+		const { data: areaData } = await supabase.from('areas').select('nombre').eq('id', userData.area_id).maybeSingle();
+		profile = {
+			nombre: userData.nombre,
+			rol_codigo: userData.rol_codigo,
+			area_nombre: areaData?.nombre ?? 'Área no disponible',
+			activo: userData.activo,
+		};
+	}
+} catch {
+		accessMessage = 'No se pudo verificar tu sesión. Inténtalo nuevamente.';
+}
+
+applyResponseHeaders(Astro.response, responseHeaders);
+---
+
+{profile ? (
+	<Layout title="Panel Principal">
+		<AppShell title="Inicio" profile={profile}>
+			<div class="page-heading">
+				<h2>Bienvenido, {profile.nombre}</h2>
+				<p>Este es el punto de entrada al sistema de soporte TI.</p>
+			</div>
+			<section class="welcome-panel" aria-labelledby="profile-heading">
+				<h3 id="profile-heading">Tu perfil</h3>
+				<dl class="profile-grid">
+					<div class="profile-item"><dt>Nombre</dt><dd>{profile.nombre}</dd></div>
+					<div class="profile-item"><dt>Rol</dt><dd>{profile.rol_codigo}</dd></div>
+					<div class="profile-item"><dt>Área</dt><dd>{profile.area_nombre}</dd></div>
+				</dl>
+			</section>
+		</AppShell>
+	</Layout>
+) : (
+	<Layout title="Acceso restringido">
+		<main class="auth-page">
+			<section class="access-denied" aria-labelledby="access-denied-title">
+				<h1 id="access-denied-title">Acceso restringido</h1>
+				<p>{accessMessage}</p>
+				<form action="/auth/sign-out" method="POST">
+					<Button type="submit">Cerrar sesión</Button>
+				</form>
+			</section>
+		</main>
+	</Layout>
+)}

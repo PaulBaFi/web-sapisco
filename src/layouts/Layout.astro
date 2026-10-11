@@ -15,6 +15,14 @@ const { title } = Astro.props;
 		<link rel="icon" type="image/png" href="/favicon.png" />
 		<meta name="viewport" content="width=device-width" />
 		<meta name="description" content="Sistema de soporte TI de SACOS PISCO" />
+		<script is:inline>
+			try {
+				const theme = localStorage.getItem('sapisco-theme');
+				if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
+			} catch {
+				// El tema del sistema se aplica mediante CSS.
+			}
+		</script>
 		<title>{title} · SACOS PISCO</title>
 	</head>
 	<body>

@@ -29,3 +29,8 @@ pnpm-debug.log*
 
 # local npm cache
 .npm/
+
+# local RLS verification configuration
+scripts/rls-check.local.json
+scripts/rls-inactive-session.local.json
+scripts/tickets-api-check.local.json

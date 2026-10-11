@@ -1,0 +1,82 @@
+export type TicketListItem = {
+	id: string;
+	codigo: string;
+	titulo: string;
+	estado: string;
+	prioridad: string;
+	created_at: string;
+};
+
+export type TicketDetail = TicketListItem & {
+	descripcion: string;
+	categoria_id: string;
+	categoria_nombre: string | null;
+	area_id: string;
+	area_nombre: string | null;
+	solicitante_id: string;
+	tecnico_id: string | null;
+	fecha_primera_atencion: string | null;
+	fecha_resolucion: string | null;
+	fecha_cierre: string | null;
+	fecha_cancelacion: string | null;
+	resolucion: string | null;
+	motivo_cancelacion: string | null;
+};
+
+export type TicketHistory = {
+	id: string;
+	actor_id: string | null;
+	evento: string;
+	estado_anterior: string | null;
+	estado_nuevo: string | null;
+	prioridad_anterior: string | null;
+	prioridad_nueva: string | null;
+	tecnico_anterior: string | null;
+	tecnico_nuevo: string | null;
+	detalle: string | null;
+	created_at: string;
+};
+
+type ApiResult<T> = { status: number; data: T | null };
+
+function apiUrl(path: string) {
+	const base = import.meta.env.TICKETS_API_URL;
+	if (!base) throw new Error('La API de tickets no está configurada.');
+	return `${base.replace(/\/$/, '')}${path}`;
+}
+
+async function request<T>(token: string, path: string, options?: RequestInit): Promise<ApiResult<T>> {
+	const response = await fetch(apiUrl(path), {
+		...options,
+		headers: {
+			Accept: 'application/json',
+			'Content-Type': 'application/json',
+			Authorization: `Bearer ${token}`,
+			...options?.headers,
+		},
+	});
+	const text = await response.text();
+	let data: T | null = null;
+	try {
+		data = text ? (JSON.parse(text) as T) : null;
+	} catch {
+		data = null;
+	}
+	return { status: response.status, data };
+}
+
+export async function getCategories(token: string) {
+	return request<{ categories: Array<{ id: string; nombre: string }> }>(token, '/categories');
+}
+
+export async function getTickets(token: string, page: number, pageSize: number) {
+	return request<{ items: TicketListItem[]; page: number; pageSize: number; total: number }>(token, `/tickets?page=${page}&pageSize=${pageSize}`);
+}
+
+export async function getTicket(token: string, id: string) {
+	return request<{ ticket: TicketDetail; history: TicketHistory[] }>(token, `/tickets/${encodeURIComponent(id)}`);
+}
+
+export async function createTicket(token: string, input: { titulo: string; descripcion: string; categoria_id: string; prioridad: string }) {
+	return request<{ ticket: TicketDetail }>(token, '/tickets', { method: 'POST', body: JSON.stringify(input) });
+}

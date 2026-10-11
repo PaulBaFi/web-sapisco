@@ -1,0 +1,135 @@
+---
+import AppShell from '@/components/layout/AppShell.astro';
+import Button from '@/components/ui/Button.astro';
+import Layout from '@/layouts/Layout.astro';
+import { getAppAuthContext } from '@/lib/auth/server';
+import { createTicket, getCategories } from '@/lib/tickets/api';
+import { isSameOrigin } from '@/lib/security/origin';
+import { applyResponseHeaders } from '@/lib/supabase/server';
+import { z } from 'zod';
+
+const responseHeaders = new Headers();
+const auth = await getAppAuthContext(Astro, responseHeaders).catch(() => null);
+if (!auth) {
+	applyResponseHeaders(Astro.response, responseHeaders);
+	return Astro.redirect('/login', 303);
+}
+
+const ticketSchema = z.object({
+	titulo: z.string().trim().min(5, 'Escribe al menos 5 caracteres.').max(120, 'Usa como máximo 120 caracteres.'),
+	descripcion: z.string().trim().min(10, 'Escribe al menos 10 caracteres.').max(3000, 'Usa como máximo 3000 caracteres.'),
+	categoria_id: z.uuid('Selecciona una categoría válida.'),
+	prioridad: z.enum(['baja', 'media', 'alta'], { error: 'Selecciona una prioridad válida.' }),
+});
+
+const categoriesResult = await getCategories(auth.accessToken).catch(() => ({ status: 503, data: null }));
+if (categoriesResult.status === 401 || categoriesResult.status === 403) {
+	applyResponseHeaders(Astro.response, responseHeaders);
+	return Astro.redirect('/login', 303);
+}
+const categories = categoriesResult.status === 200 && categoriesResult.data ? categoriesResult.data.categories : [];
+let formValues = { titulo: '', descripcion: '', categoria_id: '', prioridad: 'media' };
+let fieldErrors: Partial<Record<keyof typeof formValues, string>> = {};
+let errorMessage = categoriesResult.status === 200 ? '' : 'No se pudieron cargar las categorías.';
+
+if (Astro.request.method === 'POST') {
+	const formData = await Astro.request.formData();
+	formValues = {
+		titulo: String(formData.get('titulo') ?? ''),
+		descripcion: String(formData.get('descripcion') ?? ''),
+		categoria_id: String(formData.get('categoria_id') ?? ''),
+		prioridad: String(formData.get('prioridad') ?? 'media'),
+	};
+
+	if (!isSameOrigin(Astro.request)) {
+		Astro.response.status = 403;
+		errorMessage = 'No se pudo validar el origen de la solicitud.';
+	} else {
+		const parsed = ticketSchema.safeParse(formValues);
+		if (!parsed.success) {
+			Astro.response.status = 400;
+			const errors: Partial<Record<keyof typeof formValues, string>> = {};
+			for (const issue of parsed.error.issues) {
+				const field = issue.path[0];
+				if (typeof field === 'string' && !errors[field as keyof typeof formValues]) {
+					errors[field as keyof typeof formValues] = issue.message;
+				}
+			}
+			fieldErrors = errors;
+			errorMessage = 'Revisa los campos indicados.';
+		} else {
+			const result = await createTicket(auth.accessToken, parsed.data).catch(() => ({ status: 503, data: null }));
+			if (result.status === 401 || result.status === 403) {
+				applyResponseHeaders(Astro.response, responseHeaders);
+				return Astro.redirect('/login', 303);
+			}
+			if (result.status === 201 && result.data?.ticket?.id) {
+				applyResponseHeaders(Astro.response, responseHeaders);
+				return Astro.redirect(`/dashboard/tickets/${result.data.ticket.id}`, 303);
+			}
+			Astro.response.status = result.status === 400 ? 400 : 503;
+			errorMessage = result.status === 400
+				? 'La categoría o los datos enviados no son válidos.'
+				: 'No se pudo registrar el ticket. Inténtalo nuevamente.';
+		}
+	}
+}
+
+const fieldError = (name: keyof typeof formValues) => fieldErrors[name];
+applyResponseHeaders(Astro.response, responseHeaders);
+---
+
+<Layout title="Nuevo ticket">
+	<AppShell title="Nuevo ticket" profile={auth.profile}>
+		<div class="page-heading">
+			<h2>Registrar ticket</h2>
+			<p>Describe la incidencia para que el equipo de soporte pueda atenderla.</p>
+		</div>
+		<section class="form-card" aria-labelledby="ticket-form-title">
+			<h3 id="ticket-form-title">Datos de la incidencia</h3>
+			{errorMessage && <p class="error-message" role="alert">{errorMessage}</p>}
+			<form class="form-stack" method="POST" data-ticket-form>
+				<div class="form-field">
+					<label for="titulo">Título</label>
+					<input id="titulo" name="titulo" value={formValues.titulo} minlength="5" maxlength="120" required aria-invalid={fieldError('titulo') ? 'true' : undefined} aria-describedby={fieldError('titulo') ? 'titulo-error' : undefined} />
+					{fieldError('titulo') && <span class="field-error" id="titulo-error">{fieldError('titulo')}</span>}
+				</div>
+				<div class="form-field">
+					<label for="categoria_id">Categoría</label>
+					<select id="categoria_id" name="categoria_id" required aria-invalid={fieldError('categoria_id') ? 'true' : undefined} aria-describedby={fieldError('categoria_id') ? 'categoria-error' : undefined}>
+						<option value="">Selecciona una categoría</option>
+						{categories.map((category) => <option value={category.id} selected={formValues.categoria_id === category.id}>{category.nombre}</option>)}
+					</select>
+					{fieldError('categoria_id') && <span class="field-error" id="categoria-error">{fieldError('categoria_id')}</span>}
+				</div>
+				<div class="form-field">
+					<label for="prioridad">Prioridad</label>
+					<select id="prioridad" name="prioridad" required aria-invalid={fieldError('prioridad') ? 'true' : undefined} aria-describedby={fieldError('prioridad') ? 'prioridad-error' : undefined}>
+						<option value="baja" selected={formValues.prioridad === 'baja'}>Baja</option>
+						<option value="media" selected={formValues.prioridad === 'media'}>Media</option>
+						<option value="alta" selected={formValues.prioridad === 'alta'}>Alta</option>
+					</select>
+					{fieldError('prioridad') && <span class="field-error" id="prioridad-error">{fieldError('prioridad')}</span>}
+				</div>
+				<div class="form-field">
+					<label for="descripcion">Descripción</label>
+					<textarea id="descripcion" name="descripcion" minlength="10" maxlength="3000" required aria-invalid={fieldError('descripcion') ? 'true' : undefined} aria-describedby={fieldError('descripcion') ? 'descripcion-error' : undefined}>{formValues.descripcion}</textarea>
+					{fieldError('descripcion') && <span class="field-error" id="descripcion-error">{fieldError('descripcion')}</span>}
+				</div>
+				<div class="form-actions">
+					<Button type="submit" class="ticket-submit">Registrar ticket</Button>
+					<a class="button button--secondary" href="/dashboard/tickets">Cancelar</a>
+				</div>
+			</form>
+		</section>
+	</AppShell>
+	<script>
+		const ticketForm = document.querySelector<HTMLFormElement>('[data-ticket-form]');
+		const submitButton = ticketForm?.querySelector<HTMLButtonElement>('.ticket-submit');
+		ticketForm?.addEventListener('submit', () => {
+			if (!submitButton) return;
+			submitButton.disabled = true;
+			submitButton.textContent = 'Registrando...';
+		});
+	</script>
+</Layout>

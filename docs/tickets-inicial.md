@@ -1,0 +1,99 @@
+# Tickets: API y flujo inicial
+
+## Orden de preparación
+
+1. Aplicar en Supabase:
+   `supabase/migrations/20261011000300_controlled_ticket_creation.sql`.
+2. Mantener bloqueadas las escrituras directas de `tickets`; la migración solo
+   concede `EXECUTE` sobre `public.crear_ticket_controlado` a
+   `authenticated`.
+3. Configurar las variables de la API:
+
+   ```text
+   SUPABASE_URL=https://<project-ref>.supabase.co
+   SUPABASE_PUBLISHABLE_KEY=<clave-publica>
+   PORT=3001
+   ```
+
+   En local se pueden colocar en `services/tickets/.env.local`, copiando
+   `services/tickets/.env.example`. Ese archivo está ignorado por Git.
+4. Configurar la web en `.env.local`:
+
+   ```text
+   PUBLIC_SUPABASE_URL=https://<project-ref>.supabase.co
+   PUBLIC_SUPABASE_PUBLISHABLE_KEY=<clave-publica>
+   TICKETS_API_URL=http://127.0.0.1:3001
+   ```
+
+5. Reconstruir el contenedor:
+
+   ```powershell
+   docker compose up --build -d
+   docker compose ps
+   ```
+
+En Vercel, `TICKETS_API_URL` debe ser el dominio HTTPS del proyecto de la
+API. La API también necesita `SUPABASE_URL` y
+`SUPABASE_PUBLISHABLE_KEY` como variables del proyecto. No se usa
+`service_role`.
+
+## API disponible
+
+- `GET /health`: público.
+- `GET /categories`: requiere Bearer y perfil activo.
+- `GET /tickets?page=1&pageSize=10`: requiere Bearer y siempre filtra por el
+  solicitante autenticado.
+- `GET /tickets/:id`: requiere Bearer y RLS decide si el recurso es visible.
+- `POST /tickets`: requiere Bearer; solo acepta título, descripción, categoría
+  y prioridad. La base obtiene solicitante y área, fuerza `ABIERTO`, deja el
+  técnico en `NULL` y genera el código.
+
+La API valida el token con `supabase.auth.getUser(token)` y consulta el perfil
+activo con el mismo cliente Supabase por solicitud. Los errores de recursos no
+visibles se presentan como `404` sin revelar si existe otro ticket.
+
+## Prueba independiente
+
+La configuración de esta prueba no reutiliza `scripts/rls-check.local.json`:
+
+```powershell
+Copy-Item scripts/tickets-api-check.example.json scripts/tickets-api-check.local.json
+code scripts/tickets-api-check.local.json
+node scripts/tickets-api-check.mjs
+```
+
+La prueba cubre sin token, token inválido, paginación, campos de identidad
+falsificados, datos inválidos y categorías con sesión. La prueba crea un
+ticket nuevo identificable mediante la operación autorizada; no modifica los
+tickets existentes de las pruebas RLS. No imprime credenciales ni tokens.
+
+Antes de declararla completa se debe añadir/verificar manualmente:
+
+- categoría inactiva;
+- usuario inactivo;
+- detalle de ticket ajeno para solicitante;
+- actor e historial creados por el trigger;
+- intento directo de escritura REST, que debe seguir devolviendo 401/403.
+
+## Estado de esta etapa
+
+Preparado en el código: API autenticada, operación SQL controlada, páginas de
+listado/alta/detalle y comprobación independiente. La configuración ausente de
+la API se corrigió cargando `services/tickets/.env.local` mediante Compose.
+La migración nueva quedó aplicada en Supabase, como demuestra la operación
+controlada usada por las pruebas.
+
+Sí se comprobó realmente:
+
+- `npm run check` y `npm run build` de Astro, secuencialmente;
+- `npm run check` y `npm run build` de `services/tickets`;
+- `docker compose config`;
+- reconstrucción del contenedor y estado `healthy`;
+- `GET http://localhost:3001/health` devuelve `{"status":"ok","service":"tickets"}`;
+- rechazo sin Bearer de `GET /tickets` con HTTP 401;
+- token inválido rechazado por la API con HTTP 401;
+- `tickets-api-check.mjs`: operaciones de autenticación, paginación,
+  falsificación de identidad, validación y categorías correctas;
+- `rls-check.mjs`: 24/24 comprobaciones correctas, incluyendo la operación
+  controlada, estado `ABIERTO`, técnico nulo e historial con actor correcto;
+- sintaxis de los scripts independientes.

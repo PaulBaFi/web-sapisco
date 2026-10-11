@@ -1,0 +1,23 @@
+---
+import Header from '@/components/layout/Header.astro';
+import Sidebar from '@/components/layout/Sidebar.astro';
+import type { UserProfile } from '@/lib/auth/types';
+
+interface Props {
+	title: string;
+	profile: UserProfile;
+}
+
+const { title, profile } = Astro.props;
+---
+
+<div class="app-shell">
+	<Sidebar profile={profile} />
+	<div class="app-main">
+		<Header title={title} />
+		<main id="main-content" class="page-content">
+			<!-- <a class="skip-link" href="#main-content">Saltar al contenido</a> -->
+			<slot />
+		</main>
+	</div>
+</div>

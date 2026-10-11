@@ -1,0 +1,26 @@
+<div class="theme-selector">
+	<label for="theme-selector">Tema</label>
+	<select id="theme-selector" name="theme" autocomplete="off">
+		<option value="system">Sistema</option>
+		<option value="light">Claro</option>
+		<option value="dark">Oscuro</option>
+	</select>
+</div>
+
+<script>
+	const select = document.querySelector<HTMLSelectElement>('#theme-selector');
+	const storedTheme = localStorage.getItem('sapisco-theme') ?? 'system';
+
+	function applyTheme(theme: string) {
+		if (theme === 'system') document.documentElement.removeAttribute('data-theme');
+		else document.documentElement.dataset.theme = theme;
+		if (select) select.value = theme;
+	}
+
+	applyTheme(storedTheme);
+	select?.addEventListener('change', () => {
+		const theme = select.value;
+		localStorage.setItem('sapisco-theme', theme);
+		applyTheme(theme);
+	});
+</script>

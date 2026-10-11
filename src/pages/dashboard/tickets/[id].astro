@@ -1,0 +1,61 @@
+---
+import AppShell from '@/components/layout/AppShell.astro';
+import Layout from '@/layouts/Layout.astro';
+import { getAppAuthContext } from '@/lib/auth/server';
+import { getTicket } from '@/lib/tickets/api';
+import { applyResponseHeaders } from '@/lib/supabase/server';
+
+const responseHeaders = new Headers();
+const auth = await getAppAuthContext(Astro, responseHeaders).catch(() => null);
+if (!auth) {
+	applyResponseHeaders(Astro.response, responseHeaders);
+	return Astro.redirect('/login', 303);
+}
+
+const ticketId = Astro.params.id ?? '';
+const result = await getTicket(auth.accessToken, ticketId).catch(() => ({ status: 503, data: null }));
+if (result.status === 401 || result.status === 403) {
+	applyResponseHeaders(Astro.response, responseHeaders);
+	return Astro.redirect('/login', 303);
+}
+const ticketData = result.status === 200 ? result.data : null;
+const formatDate = (value: string | null) => value ? new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Lima' }).format(new Date(value)) : 'No registrada';
+const statusLabel = (value: string) => value.replaceAll('_', ' ');
+applyResponseHeaders(Astro.response, responseHeaders);
+---
+
+<Layout title={ticketData ? ticketData.ticket.codigo : 'Ticket no encontrado'}>
+	<AppShell title={ticketData ? ticketData.ticket.codigo : 'Detalle'} profile={auth.profile}>
+		{ticketData ? (
+			<>
+				<div class="page-heading">
+					<p class="eyebrow"><a href="/dashboard/tickets">Mis tickets</a> / {ticketData.ticket.codigo}</p>
+					<h2>{ticketData.ticket.titulo}</h2>
+				</div>
+				<section class="welcome-panel" aria-labelledby="ticket-summary-title">
+					<h3 id="ticket-summary-title">Detalle del ticket</h3>
+					<dl class="detail-grid">
+						<div class="detail-item"><dt>Código</dt><dd>{ticketData.ticket.codigo}</dd></div>
+						<div class="detail-item"><dt>Estado</dt><dd><span class={`status-badge status-badge--${ticketData.ticket.estado}`}>{statusLabel(ticketData.ticket.estado)}</span></dd></div>
+						<div class="detail-item"><dt>Prioridad</dt><dd>{ticketData.ticket.prioridad}</dd></div>
+						<div class="detail-item"><dt>Categoría</dt><dd>{ticketData.ticket.categoria_nombre ?? 'No disponible'}</dd></div>
+						<div class="detail-item"><dt>Área</dt><dd>{ticketData.ticket.area_nombre ?? 'No disponible'}</dd></div>
+						<div class="detail-item"><dt>Creado</dt><dd>{formatDate(ticketData.ticket.created_at)}</dd></div>
+					</dl>
+					<h3>Descripción</h3>
+					<p>{ticketData.ticket.descripcion}</p>
+				</section>
+				<section class="welcome-panel" aria-labelledby="history-title">
+					<h3 id="history-title">Historial</h3>
+					{ticketData.history.length > 0 ? <ol class="history-list">{ticketData.history.map((entry) => <li class="history-item"><strong>{entry.evento}</strong><br /><time datetime={entry.created_at}>{formatDate(entry.created_at)}</time></li>)}</ol> : <p>No hay movimientos registrados.</p>}
+				</section>
+			</>
+		) : (
+			<section class="access-denied" aria-labelledby="not-found-title">
+				<h2 id="not-found-title">Ticket no encontrado</h2>
+				<p>No existe o no tienes permiso para consultar este ticket.</p>
+				<a class="button button--secondary" href="/dashboard/tickets">Volver a mis tickets</a>
+			</section>
+		)}
+	</AppShell>
+</Layout>

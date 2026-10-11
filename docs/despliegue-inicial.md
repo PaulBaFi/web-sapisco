@@ -60,8 +60,43 @@ archivos generados, cachés y secretos.
 6. No añadas variables de entorno: esta página aún no las necesita.
 7. Pulsa **Deploy** cuando quieras realizar el primer despliegue.
 
-Astro sigue siendo estático. No se añade el adaptador de Vercel porque todavía
-no hay SSR ni endpoints Astro.
+Para la etapa inicial anterior Astro era estático y no necesitaba adaptador.
+Para la etapa actual de autenticación, el proyecto usa SSR con
+`@astrojs/vercel` y `output: 'server'`.
+
+### Variables para SSR y Supabase
+
+En local, crea `.env.local` en la raíz copiando `.env.example` y completa:
+
+```text
+PUBLIC_SUPABASE_URL=https://<project-ref>.supabase.co
+PUBLIC_SUPABASE_PUBLISHABLE_KEY=<clave-publica-del-proyecto>
+```
+
+Estas son variables públicas de Supabase. No uses `service_role`, claves
+secretas ni tokens. `.env.local` está excluido por Git.
+
+En el proyecto Vercel de Astro, añade las mismas dos variables en **Settings →
+Environment Variables** para `Preview` y `Production`. Después de guardarlas,
+crea un nuevo despliegue. El adapter de Vercel ejecuta las páginas SSR como
+Functions; no uses `astro preview` como servidor de producción.
+
+Añade también `TICKETS_API_URL`: localmente vale
+`http://127.0.0.1:3001`; en Vercel debe ser el dominio HTTPS público del
+proyecto separado `tickets-service`. El proyecto de la API necesita además
+`SUPABASE_URL` y `SUPABASE_PUBLISHABLE_KEY`. El orden completo de la API está
+en `docs/tickets-inicial.md`.
+
+Para probar localmente el SSR:
+
+```powershell
+npm install
+npm run dev
+```
+
+Prueba `/login`, `/dashboard` y los formularios POST de login/cierre de
+sesión en `http://localhost:4321`. La aplicación consulta el perfil activo
+desde `public.usuarios`; no confía en metadatos editables de Auth.
 
 ## 3. Publicar la API con Docker
 

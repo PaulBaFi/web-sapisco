@@ -1,11 +1,22 @@
 ---
 import Layout from '@/layouts/Layout.astro';
+import { applyResponseHeaders, createSupabaseServerClient } from '@/lib/supabase/server';
+
+const responseHeaders = new Headers();
+let hasSession = false;
+
+try {
+	const supabase = createSupabaseServerClient(Astro.request, Astro.cookies, responseHeaders);
+	const { data } = await supabase.auth.getClaims();
+	hasSession = Boolean(data?.claims?.sub);
+} catch {
+	// Login mostrará la configuración faltante de forma segura.
+}
+
+applyResponseHeaders(Astro.response, responseHeaders);
+return Astro.redirect(hasSession ? '/dashboard' : '/login', 303);
 ---
 
-<Layout title="Inicio">
-	<main>
-		<img src="/brand/logo.png" alt="Grupo Sapisco" width="220" />
-		<h1>SACOS PISCO · Soporte TI</h1>
-		<p>Preparación del proyecto completada.</p>
-	</main>
+<Layout title="Acceso">
+	<main class="site-main"></main>
 </Layout>
