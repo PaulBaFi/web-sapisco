@@ -12,16 +12,16 @@ const isDashboard = Astro.url.pathname === '/dashboard';
 const isTickets = Astro.url.pathname.startsWith('/dashboard/tickets');
 ---
 
-<aside class="sidebar" aria-label="Navegación principal">
-	<a class="brand" href="/dashboard">
-		<img src="/brand/logo.png" alt="Grupo Sapisco" width="180" height="72" />
+<aside class="flex flex-col gap-6 border-b border-border bg-surface px-4 py-5 lg:sticky lg:top-0 lg:min-h-screen lg:border-b-0 lg:border-r lg:px-5 lg:py-7" aria-label="Navegación principal">
+	<a class="block w-36 rounded-xl bg-surface-muted p-2" href="/dashboard">
+		<img class="h-auto w-full object-contain" src="/brand/logo.png" alt="Grupo Sapisco" width="180" height="72" />
 	</a>
-	<div class="sidebar__identity">
-		<strong>{profile.nombre}</strong>
-		<span>{profile.rol_codigo} · {profile.area_nombre}</span>
+	<div class="grid gap-1 rounded-xl bg-surface-muted p-3">
+		<strong class="text-sm font-semibold text-text">{profile.nombre}</strong>
+		<span class="text-xs text-text-muted">{profile.rol_codigo} · {profile.area_nombre}</span>
 	</div>
-	<nav>
-		<a class:list={["nav-link", { "nav-link--active": isDashboard }]} href="/dashboard" aria-current={isDashboard ? 'page' : undefined}>Inicio</a>
-		<a class:list={["nav-link", { "nav-link--active": isTickets }]} href="/dashboard/tickets" aria-current={isTickets ? 'page' : undefined}>Mis tickets</a>
+	<nav class="grid gap-1" aria-label="Secciones">
+		<a class:list={["rounded-lg px-3 py-2.5 text-sm font-medium transition-colors hover:bg-surface-muted", { "bg-primary text-on-primary hover:bg-primary-hover": isDashboard, "text-text": !isDashboard }]} href="/dashboard" aria-current={isDashboard ? 'page' : undefined}>Inicio</a>
+		<a class:list={["rounded-lg px-3 py-2.5 text-sm font-medium transition-colors hover:bg-surface-muted", { "bg-primary text-on-primary hover:bg-primary-hover": isTickets, "text-text": !isTickets }]} href="/dashboard/tickets" aria-current={isTickets ? 'page' : undefined}>Mis tickets</a>
 	</nav>
 </aside>

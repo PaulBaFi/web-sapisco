@@ -174,7 +174,6 @@ async function checkWrites(config, sessions) {
 	let controlledTicket = existingControlled.data?.[0] ?? null;
 	if (!controlledTicket) {
 		const category = await request(config, 'categorias?nombre=eq.Otros&select=id&limit=1', { token: sessions.solicitante.token });
-		const profile = await request(config, `usuarios?id=eq.${sessions.solicitante.userId}&select=area_id`, { token: sessions.solicitante.token });
 		const creation = await request(config, 'rpc/crear_ticket_controlado', {
 			token: sessions.solicitante.token,
 			method: 'POST',

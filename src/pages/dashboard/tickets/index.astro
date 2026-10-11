@@ -32,45 +32,51 @@ if (result.status === 200 && result.data) {
 const totalPages = Math.max(1, Math.ceil(total / pageSize));
 const formatDate = (value: string) => new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Lima' }).format(new Date(value));
 const statusLabel = (value: string) => value.replaceAll('_', ' ');
+const statusStyles: Record<string, string> = {
+	ABIERTO: 'bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-200',
+	EN_PROGRESO: 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-200',
+	RESUELTO: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200',
+	CERRADO: 'bg-surface-muted text-text-muted',
+	CANCELADO: 'bg-red-100 text-red-800 dark:bg-red-950/60 dark:text-red-200',
+};
 applyResponseHeaders(Astro.response, responseHeaders);
 ---
 
 <Layout title="Mis tickets">
 	<AppShell title="Mis tickets" profile={auth.profile}>
-		<div class="flex flex-col md:flex-row mb-8 mb:0 gap-8 items-center justify-between w-full">
-			<div class="page-heading">
-				<h2>Mis tickets</h2>
-				<p>Consulta los tickets registrados con tu perfil.</p>
+		<div class="mb-8 flex w-full flex-col items-start justify-between gap-5 md:flex-row md:items-end">
+			<div>
+				<h2 class="text-2xl font-bold tracking-tight text-text">Mis tickets</h2>
+				<p class="mt-2 text-text-muted">Consulta los tickets registrados con tu perfil.</p>
 			</div>
-			<div class="form-actions">
-				<a class="button button--primary" href="/dashboard/tickets/nuevo">Nuevo ticket</a>
+			<div>
+				<a class="inline-flex min-h-11 items-center justify-center rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-on-primary transition-colors hover:bg-primary-hover" href="/dashboard/tickets/nuevo">Nuevo ticket</a>
 			</div>
 		</div>
-		
-		{errorMessage && <p class="error-message" role="alert">{errorMessage}</p>}
+		{errorMessage && <p class="mb-6 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/60 dark:text-red-200" role="alert">{errorMessage}</p>}
 		{tickets.length === 0 && !errorMessage ? (
-			<section class="empty-state" aria-labelledby="empty-title">
-				<h3 id="empty-title">Aún no tienes tickets</h3>
-				<p>Registra una incidencia para solicitar soporte.</p>
-				<a class="button button--primary" href="/dashboard/tickets/nuevo">Registrar ticket</a>
+			<section class="rounded-2xl bg-surface-muted p-10 text-center" aria-labelledby="empty-title">
+				<h3 id="empty-title" class="text-lg font-bold text-text">Aún no tienes tickets</h3>
+				<p class="mt-2 text-text-muted">Registra una incidencia para solicitar soporte.</p>
+				<a class="mt-6 inline-flex min-h-11 items-center justify-center rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-on-primary hover:bg-primary-hover" href="/dashboard/tickets/nuevo">Registrar ticket</a>
 			</section>
 		) : (
 			<>
-				<div class="table-wrapper">
-					<table class="ticket-table">
+				<div class="overflow-x-auto rounded-2xl bg-surface shadow-sm ring-1 ring-black/5 dark:ring-white/10">
+					<table class="min-w-[680px] w-full border-collapse text-left text-sm">
 						<caption class="sr-only">Mis tickets</caption>
-						<thead><tr><th scope="col">Código</th><th scope="col">Título</th><th scope="col">Estado</th><th scope="col">Prioridad</th><th scope="col">Fecha</th></tr></thead>
-						<tbody>{tickets.map((ticket) => <tr><td><a href={`/dashboard/tickets/${ticket.id}`}>{ticket.codigo}</a></td><td>{ticket.titulo}</td><td><span class={`status-badge status-badge--${ticket.estado}`}>{statusLabel(ticket.estado)}</span></td><td>{ticket.prioridad}</td><td>{formatDate(ticket.created_at)}</td></tr>)}</tbody>
+						<thead class="border-b border-border bg-surface-muted text-xs uppercase tracking-wide text-text-muted"><tr><th class="px-5 py-4 font-semibold" scope="col">Código</th><th class="px-5 py-4 font-semibold" scope="col">Título</th><th class="px-5 py-4 font-semibold" scope="col">Estado</th><th class="px-5 py-4 font-semibold" scope="col">Prioridad</th><th class="px-5 py-4 font-semibold" scope="col">Fecha</th></tr></thead>
+						<tbody>{tickets.map((ticket) => <tr class="border-b border-border last:border-0"><td class="px-5 py-4 font-semibold text-primary"><a href={`/dashboard/tickets/${ticket.id}`}>{ticket.codigo}</a></td><td class="px-5 py-4 font-medium text-text">{ticket.titulo}</td><td class="px-5 py-4"><span class={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${statusStyles[ticket.estado] ?? 'bg-surface-muted text-text-muted'}`}>{statusLabel(ticket.estado)}</span></td><td class="px-5 py-4 capitalize text-text-muted">{ticket.prioridad}</td><td class="px-5 py-4 text-text-muted">{formatDate(ticket.created_at)}</td></tr>)}</tbody>
 					</table>
 				</div>
-				<div class="ticket-list-mobile" aria-label="Mis tickets">
-					{tickets.map((ticket) => <article class="ticket-card"><a href={`/dashboard/tickets/${ticket.id}`}>{ticket.codigo} · {ticket.titulo}</a><div class="ticket-card__meta"><span class={`status-badge status-badge--${ticket.estado}`}>{statusLabel(ticket.estado)}</span><span>{ticket.prioridad} · {formatDate(ticket.created_at)}</span></div></article>)}
+				<div class="grid gap-3 md:hidden" aria-label="Mis tickets">
+					{tickets.map((ticket) => <article class="grid gap-3 rounded-xl bg-surface p-4 shadow-sm ring-1 ring-black/5 dark:ring-white/10"><a class="font-semibold text-primary" href={`/dashboard/tickets/${ticket.id}`}>{ticket.codigo} · {ticket.titulo}</a><div class="flex flex-wrap items-center justify-between gap-2 text-sm text-text-muted"><span class={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${statusStyles[ticket.estado] ?? 'bg-surface-muted text-text-muted'}`}>{statusLabel(ticket.estado)}</span><span class="capitalize">{ticket.prioridad} · {formatDate(ticket.created_at)}</span></div></article>)}
 				</div>
-				<nav class="pagination" aria-label="Paginación de tickets">
+				<nav class="mt-5 flex flex-col items-start justify-between gap-3 text-sm text-text-muted sm:flex-row sm:items-center" aria-label="Paginación de tickets">
 					<span>Página {page} de {totalPages}</span>
-					<div class="pagination__actions">
-						{page > 1 && <a class="button button--secondary" href={`/dashboard/tickets?page=${page - 1}`}>Anterior</a>}
-						{page < totalPages && <a class="button button--secondary" href={`/dashboard/tickets?page=${page + 1}`}>Siguiente</a>}
+					<div class="flex gap-2">
+						{page > 1 && <a class="inline-flex min-h-10 items-center rounded-lg border border-border bg-surface px-3 text-sm font-semibold text-text hover:bg-surface-muted" href={`/dashboard/tickets?page=${page - 1}`}>Anterior</a>}
+						{page < totalPages && <a class="inline-flex min-h-10 items-center rounded-lg border border-border bg-surface px-3 text-sm font-semibold text-text hover:bg-surface-muted" href={`/dashboard/tickets?page=${page + 1}`}>Siguiente</a>}
 					</div>
 				</nav>
 			</>

@@ -9,12 +9,12 @@ interface Props {
 const { title } = Astro.props;
 ---
 
-<header class="app-header">
-	<div>
-		<p class="eyebrow">SACOS PISCO · Soporte TI</p>
-		<h1>{title}</h1>
+<header class="flex min-h-16 items-center justify-between gap-4 border-b border-border bg-surface px-4 py-4 sm:px-6 lg:px-8">
+	<div class="min-w-0">
+		<p class="mb-1 text-[0.6875rem] font-bold uppercase tracking-[0.12em] text-text-muted">SACOS PISCO · Soporte TI</p>
+		<h1 class="truncate text-xl font-bold tracking-tight text-text">{title}</h1>
 	</div>
-	<div class="app-header__actions">
+	<div class="flex items-center gap-2 sm:gap-3">
 		<ThemeSelector />
 		<form action="/auth/sign-out" method="POST">
 			<Button variant="secondary" type="submit">Cerrar sesión</Button>

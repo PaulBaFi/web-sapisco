@@ -50,29 +50,31 @@ applyResponseHeaders(Astro.response, responseHeaders);
 {profile ? (
 	<Layout title="Panel Principal">
 		<AppShell title="Inicio" profile={profile}>
-			<div class="page-heading">
-				<h2>Bienvenido, {profile.nombre}</h2>
-				<p>Este es el punto de entrada al sistema de soporte TI.</p>
+			<div class="mb-8">
+				<h2 class="text-2xl font-bold tracking-tight text-text">Bienvenido, {profile.nombre}</h2>
+				<p class="mt-2 text-text-muted">Este es el punto de entrada al sistema de soporte TI.</p>
 			</div>
-			<section class="welcome-panel" aria-labelledby="profile-heading">
-				<h3 id="profile-heading">Tu perfil</h3>
-				<dl class="profile-grid">
-					<div class="profile-item"><dt>Nombre</dt><dd>{profile.nombre}</dd></div>
-					<div class="profile-item"><dt>Rol</dt><dd>{profile.rol_codigo}</dd></div>
-					<div class="profile-item"><dt>Área</dt><dd>{profile.area_nombre}</dd></div>
+			<section class="max-w-4xl rounded-2xl bg-surface p-6 shadow-sm ring-1 ring-black/5 sm:p-8 dark:ring-white/10" aria-labelledby="profile-heading">
+				<h3 id="profile-heading" class="text-lg font-bold text-text">Tu perfil</h3>
+				<dl class="mt-6 grid gap-3 sm:grid-cols-3">
+					<div class="rounded-xl bg-surface-muted p-4"><dt class="text-sm text-text-muted">Nombre</dt><dd class="mt-1 font-semibold text-text">{profile.nombre}</dd></div>
+					<div class="rounded-xl bg-surface-muted p-4"><dt class="text-sm text-text-muted">Rol</dt><dd class="mt-1 font-semibold text-text">{profile.rol_codigo}</dd></div>
+					<div class="rounded-xl bg-surface-muted p-4"><dt class="text-sm text-text-muted">Área</dt><dd class="mt-1 font-semibold text-text">{profile.area_nombre}</dd></div>
 				</dl>
 			</section>
 		</AppShell>
 	</Layout>
 ) : (
 	<Layout title="Acceso restringido">
-		<main class="auth-page">
-			<section class="access-denied" aria-labelledby="access-denied-title">
-				<h1 id="access-denied-title">Acceso restringido</h1>
-				<p>{accessMessage}</p>
+		<main class="grid min-h-svh place-items-center bg-background px-4">
+			<section class="w-full max-w-xl rounded-2xl bg-surface p-7 shadow-sm ring-1 ring-black/5 dark:ring-white/10" aria-labelledby="access-denied-title">
+				<h1 id="access-denied-title" class="text-2xl font-bold text-text">Acceso restringido</h1>
+				<p class="mt-3 text-text-muted">{accessMessage}</p>
+				<div class="mt-6">
 				<form action="/auth/sign-out" method="POST">
 					<Button type="submit">Cerrar sesión</Button>
 				</form>
+				</div>
 			</section>
 		</main>
 	</Layout>

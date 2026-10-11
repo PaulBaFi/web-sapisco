@@ -105,3 +105,24 @@ Funciona en claro/oscuro y móvil/escritorio; tiene estados de carga/vacío/erro
 ## Primera implementación visual
 
 Crear solo tokens, tema, logo, layout base y una página de ejemplo con encabezado, formulario y lista ficticia claramente identificada. Validar el lenguaje visual antes de replicarlo a todo el sistema. Los datos ficticios no deben mezclarse silenciosamente con los del entorno conectado.
+
+## Decisiones visuales finales de la etapa inicial
+
+- Tailwind CSS es la capa principal para layout, espaciado, tipografía,
+  controles, tablas, responsive y estados visuales. Las vistas no crean CSS
+  por página ni clases semánticas duplicadas para componentes.
+- `src/styles/global.css` conserva exclusivamente los tokens semánticos
+  claro/oscuro, `color-scheme`, reset tipográfico, foco global y
+  `prefers-reduced-motion`; esos tokens se exponen a Tailwind mediante
+  `@theme inline`.
+- La navegación usa una sidebar sobria de 240 px en escritorio, con logo,
+  identidad del usuario y únicamente rutas existentes. En móvil se convierte
+  en un bloque vertical accesible, sin depender de hover.
+- El contenido usa superficies puntuales con sombra muy suave o fondo
+  diferenciado; se evita envolver cada elemento en una tarjeta. Las tablas
+  mantienen una superficie continua y en móvil pasan a filas compactas.
+- El naranja se reserva para acciones primarias, enlaces activos y foco; los
+  estados de ticket usan etiquetas con texto y contraste por tema.
+- Formularios usan controles de 44 px como objetivo, labels persistentes,
+  errores asociados y acciones agrupadas. Login y dashboard comparten los
+  mismos tokens, radios y ritmo de espaciado.
