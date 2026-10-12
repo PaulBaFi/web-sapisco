@@ -115,6 +115,57 @@ Aplicar después de la migración de toma:
 supabase/migrations/20261011000500_ticket_lifecycle.sql
 ```
 
+Si la prueba detecta que una cuenta sin permiso recibe `409` aunque el estado
+sea correcto, aplicar después:
+
+```text
+supabase/migrations/20261011000600_lifecycle_authorization_order.sql
+```
+
+Esta migración separa autorización (`403`) de transición inválida (`409`).
+
+La lista administrativa de técnicos activos usa la operación controlada
+`public.listar_tecnicos_activos()` porque la política RLS de `usuarios` solo
+permite consultar el propio perfil directamente. Aplicar también:
+
+```text
+supabase/migrations/20261011000900_admin_active_technicians.sql
+```
+
+La corrección de la referencia ambigua de esa función se aplica con:
+
+```text
+supabase/migrations/20261011001000_fix_active_technicians_function.sql
+```
+
+## Asignación administrativa y cancelación
+
+Aplicar después de las migraciones de ciclo:
+
+```text
+supabase/migrations/20261011000700_assignment_cancellation.sql
+```
+
+Para proteger reasignaciones concurrentes, aplicar después:
+
+```text
+supabase/migrations/20261011000800_assignment_concurrency_guard.sql
+```
+
+La reasignación usa el técnico actual esperado como control optimista; dos
+solicitudes que parten del mismo valor producen un único ganador.
+
+Después reconstruir:
+
+```powershell
+docker compose up --build -d --force-recreate tickets
+```
+
+La asignación se realiza con `POST /tickets/:id/asignar` y exige un técnico
+activo. La cancelación usa `POST /tickets/:id/cancelar` y exige motivo. Ambas
+operaciones son atómicas, conservan las escrituras directas bloqueadas y
+registran el actor mediante el trigger de historial.
+
 Después reconstruir la API:
 
 ```powershell
@@ -151,4 +202,11 @@ Sí se comprobó realmente:
   falsificación de identidad, validación y categorías correctas;
 - `rls-check.mjs`: 24/24 comprobaciones correctas, incluyendo la operación
   controlada, estado `ABIERTO`, técnico nulo e historial con actor correcto;
+- asignación, reasignación, cancelación y concurrencia: comprobadas con
+  tickets nuevos;
+- ADMIN activo: RPC y `GET /technicians` devolvieron dos técnicos y solo
+  `id`, `nombre`, `area_id`;
+- solicitante y técnico: RPC y `GET /technicians` devolvieron 403;
+- ADMIN inactivo: RPC y `GET /technicians` devolvieron 403; la cuenta fue
+  restaurada a `activo = true`;
 - sintaxis de los scripts independientes.

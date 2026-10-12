@@ -32,6 +32,8 @@ const ticketInputSchema = z.object({
 });
 const resolutionSchema = z.object({ resolucion: z.string().trim().min(10).max(3000) });
 const reopenSchema = z.object({ motivo: z.string().trim().min(3).max(1000) });
+const assignmentSchema = z.object({ tecnico_id: z.uuid(), tecnico_actual_id: z.uuid().nullable().default(null) });
+const cancellationSchema = z.object({ motivo: z.string().trim().min(3).max(1000) });
 
 const paginationSchema = z.object({
 	page: z.coerce.number().int().min(1).default(1),
@@ -180,6 +182,29 @@ app.get('/tickets', requireAuth, async (request: AuthenticatedRequest, response)
 	}
 });
 
+app.get('/tickets/admin', requireAuth, async (request: AuthenticatedRequest, response) => {
+	const pagination = paginationSchema.safeParse(request.query);
+	if (!pagination.success) { response.status(400).json({ error: 'Paginación inválida.' }); return; }
+	const { page, pageSize } = pagination.data;
+	try {
+		const { supabase, profile } = authOf(request);
+		if (profile.rol_codigo !== 'ADMIN') { response.status(403).json({ error: 'Solo un administrador puede consultar todos los tickets.' }); return; }
+		const { data, error, count } = await supabase.from('tickets').select('id,codigo,titulo,estado,prioridad,created_at,solicitante_id,tecnico_id',{count:'exact'}).order('created_at',{ascending:false}).order('id',{ascending:false}).range((page-1)*pageSize,page*pageSize-1);
+		if (error) { response.status(503).json({ error:'No se pudieron cargar los tickets.' }); return; }
+		response.json({items:data??[],page,pageSize,total:count??0});
+	} catch { response.status(503).json({error:'No se pudieron cargar los tickets.'}); }
+});
+
+app.get('/technicians', requireAuth, async (request: AuthenticatedRequest, response) => {
+	try {
+		const { supabase, profile } = authOf(request);
+		if (profile.rol_codigo !== 'ADMIN') { response.status(403).json({error:'Solo un administrador puede consultar técnicos.'}); return; }
+		const {data,error}=await supabase.rpc('listar_tecnicos_activos');
+		if(error){response.status(503).json({error:'No se pudieron cargar los técnicos.'});return;}
+		response.json({technicians:data??[]});
+	} catch { response.status(503).json({error:'No se pudieron cargar los técnicos.'}); }
+});
+
 async function getQueueTickets(request: AuthenticatedRequest, response: Response, assignedToCurrentUser: boolean) {
 	const pagination = paginationSchema.safeParse(request.query);
 	if (!pagination.success) {
@@ -294,6 +319,35 @@ app.post('/tickets/:id/tomar', requireAuth, async (request: AuthenticatedRequest
 	} catch {
 		response.status(503).json({ error: 'No se pudo tomar el ticket.' });
 	}
+});
+
+app.post('/tickets/:id/asignar', requireAuth, async (request: AuthenticatedRequest, response) => {
+	const raw = Array.isArray(request.params.id) ? request.params.id[0] : request.params.id;
+	const ticketId = getTicketId(raw);
+	const input = assignmentSchema.safeParse(request.body);
+	if (!ticketId) { notFound(response); return; }
+	if (!input.success) { response.status(400).json({error:'Técnico inválido.'}); return; }
+	try {
+		const {supabase,profile}=authOf(request);
+		if(profile.rol_codigo!=='ADMIN'){response.status(403).json({error:'Solo un administrador puede asignar tickets.'});return;}
+		const {data,error}=await supabase.rpc('asignar_ticket_controlado',{p_ticket_id:ticketId,p_tecnico_id:input.data.tecnico_id,p_tecnico_actual_id:input.data.tecnico_actual_id});
+		if(error){const status=error.code==='42501'?403:error.code==='P0002'?409:400;response.status(status).json({error:status===403?'No tienes permiso para asignar este ticket.':status===409?'El ticket ya no está disponible.':'No se pudo asignar el ticket.'});return;}
+		response.json({ticket:Array.isArray(data)?data[0]:data});
+	} catch { response.status(503).json({error:'No se pudo asignar el ticket.'}); }
+});
+
+app.post('/tickets/:id/cancelar', requireAuth, async (request: AuthenticatedRequest, response: Response) => {
+	const raw = Array.isArray(request.params.id) ? request.params.id[0] : request.params.id;
+	const ticketId = getTicketId(raw);
+	const input = cancellationSchema.safeParse(request.body);
+	if (!ticketId) { notFound(response); return; }
+	if (!input.success) { response.status(400).json({error:'El motivo debe tener entre 3 y 1000 caracteres.'});return; }
+	try {
+		const {supabase}=authOf(request);
+		const {data,error}=await supabase.rpc('cancelar_ticket_controlado',{p_ticket_id:ticketId,p_motivo:input.data.motivo});
+		if(error){const status=error.code==='42501'?403:error.code==='P0002'?409:400;response.status(status).json({error:status===403?'No tienes permiso para cancelar este ticket.':status===409?'El ticket ya no está disponible para cancelar.':'No se pudo cancelar el ticket.'});return;}
+		response.json({ticket:Array.isArray(data)?data[0]:data});
+	} catch { response.status(503).json({error:'No se pudo cancelar el ticket.'}); }
 });
 
 async function lifecycleAction(request: AuthenticatedRequest, response: Response, action: 'resolver' | 'cerrar' | 'reabrir') {

@@ -35,3 +35,4 @@ scripts/rls-check.local.json
 scripts/rls-inactive-session.local.json
 scripts/tickets-api-check.local.json
 scripts/take-concurrency.local.json
+scripts/inactive-technician-check.local.json

@@ -1,12 +1,13 @@
 import type { APIRoute } from 'astro';
 import { getAppAuthContext } from '@/lib/auth/server';
-import { closeTicket, reopenTicket, resolveTicket } from '@/lib/tickets/api';
+import { assignTicket, cancelTicket, closeTicket, reopenTicket, resolveTicket } from '@/lib/tickets/api';
 import { isSameOrigin } from '@/lib/security/origin';
 import { applyResponseHeaders } from '@/lib/supabase/server';
 import { z } from 'zod';
 
 const resolutionSchema = z.string().trim().min(10).max(3000);
 const reopenSchema = z.string().trim().min(3).max(1000);
+const assignmentSchema = z.object({ tecnico_id: z.uuid() });
 
 export const POST: APIRoute = async (context) => {
 	const responseHeaders = new Headers();
@@ -27,6 +28,14 @@ export const POST: APIRoute = async (context) => {
 		const parsed = reopenSchema.safeParse(String(formData.get('motivo') ?? ''));
 		if (!parsed.success) return context.redirect(`/dashboard/tickets/${ticketId}?error=reopen`, 303);
 		result = await reopenTicket(auth.accessToken, ticketId, parsed.data).catch(() => ({ status: 503, data: null }));
+	} else if (action === 'asignar') {
+		const parsed = assignmentSchema.safeParse({ tecnico_id: String(formData.get('tecnico_id') ?? '') });
+		if (!parsed.success) return context.redirect(`/dashboard/tickets/${ticketId}?error=assignment`, 303);
+		result = await assignTicket(auth.accessToken, ticketId, parsed.data.tecnico_id, String(formData.get('tecnico_actual_id') ?? '') || null).catch(() => ({ status: 503, data: null }));
+	} else if (action === 'cancelar') {
+		const parsed = reopenSchema.safeParse(String(formData.get('motivo') ?? ''));
+		if (!parsed.success) return context.redirect(`/dashboard/tickets/${ticketId}?error=cancel`, 303);
+		result = await cancelTicket(auth.accessToken, ticketId, parsed.data).catch(() => ({ status: 503, data: null }));
 	} else if (action === 'cerrar') {
 		result = await closeTicket(auth.accessToken, ticketId).catch(() => ({ status: 503, data: null }));
 	} else {

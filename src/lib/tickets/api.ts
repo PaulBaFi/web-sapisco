@@ -84,6 +84,14 @@ export async function getTickets(token: string, page: number, pageSize: number) 
 	return request<{ items: TicketListItem[]; page: number; pageSize: number; total: number }>(token, `/tickets?page=${page}&pageSize=${pageSize}`);
 }
 
+export async function getAdminTickets(token: string, page: number, pageSize: number) {
+	return request<{ items: TicketListItem[]; page: number; pageSize: number; total: number }>(token, `/tickets/admin?page=${page}&pageSize=${pageSize}`);
+}
+
+export async function getTechnicians(token: string) {
+	return request<{ technicians: Array<{ id: string; nombre: string; area_id: string }> }>(token, '/technicians');
+}
+
 export async function getSupportTickets(token: string, tab: 'unassigned' | 'mine', page: number, pageSize: number) {
 	const path = tab === 'unassigned' ? '/tickets/bandeja/sin-asignar' : '/tickets/bandeja/asignados';
 	return request<{ items: TicketListItem[]; page: number; pageSize: number; total: number }>(token, `${path}?page=${page}&pageSize=${pageSize}`);
@@ -103,6 +111,14 @@ export async function closeTicket(token: string, id: string) {
 
 export async function reopenTicket(token: string, id: string, motivo: string) {
 	return request<{ ticket: TicketDetail }>(token, `/tickets/${encodeURIComponent(id)}/reabrir`, { method: 'POST', body: JSON.stringify({ motivo }) });
+}
+
+export async function assignTicket(token: string, id: string, tecnico_id: string, tecnico_actual_id: string | null) {
+	return request<{ ticket: TicketDetail }>(token, `/tickets/${encodeURIComponent(id)}/asignar`, { method: 'POST', body: JSON.stringify({ tecnico_id, tecnico_actual_id }) });
+}
+
+export async function cancelTicket(token: string, id: string, motivo: string) {
+	return request<{ ticket: TicketDetail }>(token, `/tickets/${encodeURIComponent(id)}/cancelar`, { method: 'POST', body: JSON.stringify({ motivo }) });
 }
 
 export async function getTicket(token: string, id: string) {

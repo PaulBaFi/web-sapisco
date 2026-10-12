@@ -3,7 +3,7 @@ import AppShell from '@/components/layout/AppShell.astro';
 import Button from '@/components/ui/Button.astro';
 import Layout from '@/layouts/Layout.astro';
 import { getAppAuthContext } from '@/lib/auth/server';
-import { getTicket } from '@/lib/tickets/api';
+import { getTechnicians, getTicket } from '@/lib/tickets/api';
 import { applyResponseHeaders } from '@/lib/supabase/server';
 
 const responseHeaders = new Headers();
@@ -20,14 +20,18 @@ if (result.status === 401 || result.status === 403) {
 	return Astro.redirect('/login', 303);
 }
 const ticketData = result.status === 200 ? result.data : null;
+const techniciansResult = auth.profile.rol_codigo === 'ADMIN' ? await getTechnicians(auth.accessToken).catch(() => ({ status: 503, data: null })) : { status: 403, data: null };
+const technicians = techniciansResult.status === 200 && techniciansResult.data ? techniciansResult.data.technicians : [];
 const messageKey = Astro.url.searchParams.get('message');
 const errorKey = Astro.url.searchParams.get('error');
-const feedback = messageKey === 'resolver' ? 'Ticket resuelto correctamente.' : messageKey === 'cerrar' ? 'Ticket cerrado correctamente.' : messageKey === 'reabrir' ? 'Ticket reabierto correctamente.' : errorKey === 'conflict' ? 'El ticket cambió de estado antes de completar la acción.' : errorKey === 'forbidden' ? 'No tienes permiso para esa acción.' : errorKey === 'resolution' ? 'La resolución debe tener entre 10 y 3000 caracteres.' : errorKey === 'reopen' ? 'El motivo debe tener entre 3 y 1000 caracteres.' : errorKey === 'service' ? 'No se pudo completar la acción.' : '';
+const feedback = messageKey === 'resolver' ? 'Ticket resuelto correctamente.' : messageKey === 'cerrar' ? 'Ticket cerrado correctamente.' : messageKey === 'reabrir' ? 'Ticket reabierto correctamente.' : messageKey === 'asignar' ? 'Técnico asignado correctamente.' : messageKey === 'cancelar' ? 'Ticket cancelado correctamente.' : errorKey === 'conflict' ? 'El ticket cambió de estado antes de completar la acción.' : errorKey === 'forbidden' ? 'No tienes permiso para esa acción.' : errorKey === 'resolution' ? 'La resolución debe tener entre 10 y 3000 caracteres.' : errorKey === 'reopen' ? 'El motivo debe tener entre 3 y 1000 caracteres.' : errorKey === 'assignment' ? 'Selecciona un técnico válido.' : errorKey === 'cancel' ? 'El motivo debe tener entre 3 y 1000 caracteres.' : errorKey === 'service' ? 'No se pudo completar la acción.' : '';
 const formatDate = (value: string | null) => value ? new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Lima' }).format(new Date(value)) : 'No registrada';
 const statusLabel = (value: string) => value.replaceAll('_', ' ');
 const canResolve = ticketData && ticketData.ticket.estado === 'EN_PROGRESO' && (auth.profile.rol_codigo === 'ADMIN' || ticketData.ticket.tecnico_id === auth.userId);
 const canClose = ticketData && ticketData.ticket.estado === 'RESUELTO' && ticketData.ticket.solicitante_id === auth.userId;
 const canReopen = canClose;
+const canAssign = ticketData && auth.profile.rol_codigo === 'ADMIN' && ['ABIERTO', 'EN_PROGRESO'].includes(ticketData.ticket.estado);
+const canCancel = ticketData && ((auth.profile.rol_codigo === 'ADMIN' && ['ABIERTO', 'EN_PROGRESO'].includes(ticketData.ticket.estado)) || (ticketData.ticket.solicitante_id === auth.userId && ticketData.ticket.estado === 'ABIERTO' && ticketData.ticket.tecnico_id === null));
 applyResponseHeaders(Astro.response, responseHeaders);
 ---
 
@@ -55,11 +59,13 @@ applyResponseHeaders(Astro.response, responseHeaders);
 					</div>
 				</section>
 				{feedback && <p class={`mt-5 rounded-lg p-3 text-sm ${errorKey ? 'border border-red-200 bg-red-50 text-red-800 dark:border-red-900 dark:bg-red-950/60 dark:text-red-200' : 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200'}`} role={errorKey ? 'alert' : 'status'}>{feedback}</p>}
-				{(canResolve || canClose || canReopen) && <section class="mt-5 max-w-4xl rounded-2xl bg-surface p-6 shadow-sm ring-1 ring-black/5 sm:p-8 dark:ring-white/10" aria-labelledby="ticket-actions-title">
+				{(canResolve || canClose || canReopen || canAssign || canCancel) && <section class="mt-5 max-w-4xl rounded-2xl bg-surface p-6 shadow-sm ring-1 ring-black/5 sm:p-8 dark:ring-white/10" aria-labelledby="ticket-actions-title">
 					<h3 id="ticket-actions-title" class="text-lg font-bold text-text">Acciones disponibles</h3>
 					{canResolve && <form class="mt-5 grid gap-3" action="/dashboard/tickets/accion" method="POST" data-ticket-action><input type="hidden" name="ticket_id" value={ticketData.ticket.id} /><input type="hidden" name="action" value="resolver" /><label class="text-sm font-semibold text-text" for="resolucion">Resolución</label><textarea class="min-h-32 w-full resize-y rounded-lg border border-border bg-surface px-3 py-2 text-text focus-visible:outline-focus" id="resolucion" name="resolucion" minlength="10" maxlength="3000" required aria-describedby="resolution-help"></textarea><p class="text-sm text-text-muted" id="resolution-help">Explica la solución aplicada (10–3000 caracteres).</p><Button type="submit" class="w-fit">Marcar como resuelto</Button></form>}
 					{canClose && <form class="mt-6 border-t border-border pt-5" action="/dashboard/tickets/accion" method="POST" data-close-action><input type="hidden" name="ticket_id" value={ticketData.ticket.id} /><input type="hidden" name="action" value="cerrar" /><Button type="submit" variant="secondary">Confirmar cierre</Button></form>}
 					{canReopen && <form class="mt-6 grid gap-3 border-t border-border pt-5" action="/dashboard/tickets/accion" method="POST" data-ticket-action><input type="hidden" name="ticket_id" value={ticketData.ticket.id} /><input type="hidden" name="action" value="reabrir" /><label class="text-sm font-semibold text-text" for="motivo">Motivo de reapertura</label><textarea class="min-h-24 w-full resize-y rounded-lg border border-border bg-surface px-3 py-2 text-text focus-visible:outline-focus" id="motivo" name="motivo" minlength="3" maxlength="1000" required></textarea><Button type="submit" variant="secondary" class="w-fit">Solicitar corrección</Button></form>}
+					{canAssign && <form class="mt-6 grid gap-3 border-t border-border pt-5" action="/dashboard/tickets/accion" method="POST" data-ticket-action><input type="hidden" name="ticket_id" value={ticketData.ticket.id} /><input type="hidden" name="action" value="asignar" /><input type="hidden" name="tecnico_actual_id" value={ticketData.ticket.tecnico_id ?? ''} /><label class="text-sm font-semibold text-text" for="tecnico_id">Técnico activo</label><select class="min-h-11 w-full rounded-lg border border-border bg-surface px-3 text-text focus-visible:outline-focus" id="tecnico_id" name="tecnico_id" required><option value="">Selecciona un técnico</option>{technicians.map((technician) => <option value={technician.id}>{technician.nombre}</option>)}</select><Button type="submit" class="w-fit">Asignar técnico</Button></form>}
+					{canCancel && <form class="mt-6 grid gap-3 border-t border-border pt-5" action="/dashboard/tickets/accion" method="POST" data-cancel-action><input type="hidden" name="ticket_id" value={ticketData.ticket.id} /><input type="hidden" name="action" value="cancelar" /><label class="text-sm font-semibold text-text" for="motivo-cancelacion">Motivo de cancelación</label><textarea class="min-h-24 w-full resize-y rounded-lg border border-border bg-surface px-3 py-2 text-text focus-visible:outline-focus" id="motivo-cancelacion" name="motivo" minlength="3" maxlength="1000" required></textarea><Button type="submit" variant="secondary" class="w-fit">Cancelar ticket</Button></form>}
 				</section>}
 				<section class="mt-5 max-w-4xl rounded-2xl bg-surface p-6 shadow-sm ring-1 ring-black/5 sm:p-8 dark:ring-white/10" aria-labelledby="history-title">
 					<h3 id="history-title" class="text-lg font-bold text-text">Historial</h3>
@@ -83,6 +89,9 @@ applyResponseHeaders(Astro.response, responseHeaders);
 		}));
 		document.querySelector<HTMLFormElement>('[data-close-action]')?.addEventListener('submit', (event) => {
 			if (!window.confirm('¿Confirmas que deseas cerrar este ticket?')) event.preventDefault();
+		});
+		document.querySelector<HTMLFormElement>('[data-cancel-action]')?.addEventListener('submit', (event) => {
+			if (!window.confirm('¿Confirmas que deseas cancelar este ticket? Esta acción es terminal.')) event.preventDefault();
 		});
 	</script>
 </Layout>
