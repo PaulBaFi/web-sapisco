@@ -1,0 +1,47 @@
+---
+import AppShell from '@/components/layout/AppShell.astro';
+import Layout from '@/layouts/Layout.astro';
+import { getAppAuthContext } from '@/lib/auth/server';
+import { getReportSummary } from '@/lib/reports/api';
+
+const responseHeaders = new Headers();
+const auth = await getAppAuthContext(Astro, responseHeaders).catch(() => null);
+if (!auth) return Astro.redirect('/login', 303);
+const isAdmin = auth.profile.rol_codigo === 'ADMIN';
+const desde = Astro.url.searchParams.get('desde') ?? '';
+const hasta = Astro.url.searchParams.get('hasta') ?? '';
+const areaId = Astro.url.searchParams.get('area_id') ?? '';
+const areasResult = isAdmin ? await auth.supabase.from('areas').select('id,nombre').eq('activo', true).order('nombre') : { data: [] };
+const result = isAdmin ? await getReportSummary(auth.accessToken, { desde, hasta, area_id: areaId }).catch(() => ({ status: 503, data: null })) : { status: 403, data: null };
+const summary = result.status === 200 ? result.data : null;
+const formatAverage = (value: number | null) => value === null ? 'Sin casos' : `${value} minutos`;
+type BreakdownRow = { label: string; value: number };
+const breakdowns: Array<{ title: string; rows: BreakdownRow[] }> = [
+  { title: 'Por estado', rows: summary?.countsByStatus.map((row) => ({ label: row.estado, value: row.cantidad })) ?? [] },
+  { title: 'Por categoría', rows: summary?.byCategory.map((row) => ({ label: row.categoria ?? 'Sin categoría', value: row.cantidad })) ?? [] },
+  { title: 'Por prioridad', rows: summary?.byPriority.map((row) => ({ label: row.prioridad, value: row.cantidad })) ?? [] },
+];
+---
+
+<Layout title="Reportes">
+  <AppShell title="Reportes" profile={auth.profile}>
+    {isAdmin ? <>
+      <div class="mb-8"><h2 class="text-2xl font-bold tracking-tight text-text">Reportes básicos</h2><p class="mt-2 text-text-muted">Conteos y tiempos calculados sobre los tickets del rango seleccionado. No representan un SLA.</p></div>
+      <form class="mb-6 grid gap-4 rounded-2xl bg-surface p-5 shadow-sm ring-1 ring-black/5 sm:grid-cols-4 dark:ring-white/10" method="GET">
+        <div class="grid gap-1.5"><label class="text-sm font-semibold text-text" for="desde">Desde</label><input class="min-h-11 rounded-lg border border-border bg-surface px-3 text-text focus-visible:outline-focus" id="desde" name="desde" type="date" value={desde} /></div>
+        <div class="grid gap-1.5"><label class="text-sm font-semibold text-text" for="hasta">Hasta</label><input class="min-h-11 rounded-lg border border-border bg-surface px-3 text-text focus-visible:outline-focus" id="hasta" name="hasta" type="date" value={hasta} /></div>
+        <div class="grid gap-1.5"><label class="text-sm font-semibold text-text" for="area_id">Área</label><select class="min-h-11 rounded-lg border border-border bg-surface px-3 text-text focus-visible:outline-focus" id="area_id" name="area_id"><option value="">Todas las áreas</option>{(areasResult.data ?? []).map((area) => <option value={area.id} selected={areaId === area.id}>{area.nombre}</option>)}</select></div>
+        <div class="flex items-end"><button class="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-on-primary hover:bg-primary-hover" type="submit">Aplicar</button></div>
+      </form>
+      {summary ? <>
+        <section class="grid gap-4 sm:grid-cols-2" aria-label="Promedios de atención y resolución">
+          <div class="rounded-2xl bg-surface p-5 shadow-sm ring-1 ring-black/5 dark:ring-white/10"><p class="text-sm text-text-muted">Primera atención</p><p class="mt-2 text-2xl font-bold text-text">{formatAverage(summary.averages.firstAttention.averageMinutes)}</p><p class="mt-1 text-sm text-text-muted">{summary.averages.firstAttention.cases} casos incluidos</p></div>
+          <div class="rounded-2xl bg-surface p-5 shadow-sm ring-1 ring-black/5 dark:ring-white/10"><p class="text-sm text-text-muted">Resolución vigente</p><p class="mt-2 text-2xl font-bold text-text">{formatAverage(summary.averages.resolution.averageMinutes)}</p><p class="mt-1 text-sm text-text-muted">{summary.averages.resolution.cases} casos incluidos</p></div>
+        </section>
+        <div class="mt-6 grid gap-6 xl:grid-cols-3">
+          {breakdowns.map(({ title, rows }) => <section class="rounded-2xl bg-surface p-5 shadow-sm ring-1 ring-black/5 dark:ring-white/10"><h3 class="text-lg font-bold text-text">{title}</h3>{rows.length > 0 ? <table class="mt-4 w-full text-left text-sm"><tbody>{rows.map((row) => <tr class="border-b border-border last:border-0"><th class="py-3 font-medium text-text-muted" scope="row">{row.label}</th><td class="py-3 text-right font-bold text-text">{row.value}</td></tr>)}</tbody></table> : <p class="mt-4 text-sm text-text-muted">Sin casos en el rango.</p>}</section>)}
+        </div>
+      </> : <section class="rounded-2xl bg-surface-muted p-10 text-center" role="alert"><h3 class="text-lg font-bold text-text">No se pudo cargar el reporte</h3><p class="mt-2 text-text-muted">Verifica la configuración o inténtalo nuevamente.</p></section>}
+    </> : <section class="max-w-xl rounded-2xl bg-surface p-7 shadow-sm ring-1 ring-black/5 dark:ring-white/10"><h2 class="text-2xl font-bold text-text">Acceso restringido</h2><p class="mt-3 text-text-muted">Solo ADMIN puede consultar reportes.</p></section>}
+  </AppShell>
+</Layout>
