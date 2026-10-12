@@ -30,6 +30,8 @@ const ticketInputSchema = z.object({
 	categoria_id: z.uuid(),
 	prioridad: z.enum(['baja', 'media', 'alta']),
 });
+const resolutionSchema = z.object({ resolucion: z.string().trim().min(10).max(3000) });
+const reopenSchema = z.object({ motivo: z.string().trim().min(3).max(1000) });
 
 const paginationSchema = z.object({
 	page: z.coerce.number().int().min(1).default(1),
@@ -178,6 +180,44 @@ app.get('/tickets', requireAuth, async (request: AuthenticatedRequest, response)
 	}
 });
 
+async function getQueueTickets(request: AuthenticatedRequest, response: Response, assignedToCurrentUser: boolean) {
+	const pagination = paginationSchema.safeParse(request.query);
+	if (!pagination.success) {
+		response.status(400).json({ error: 'Paginación inválida.' });
+		return;
+	}
+
+	const { page, pageSize } = pagination.data;
+	const from = (page - 1) * pageSize;
+	const to = from + pageSize - 1;
+	try {
+		const { supabase, user, profile } = authOf(request);
+		if (profile.rol_codigo !== 'TECNICO' && profile.rol_codigo !== 'ADMIN') {
+			response.status(403).json({ error: 'No tienes acceso a la bandeja de soporte.' });
+			return;
+		}
+		let query = supabase
+			.from('tickets')
+			.select('id,codigo,titulo,estado,prioridad,created_at,solicitante_id,tecnico_id', { count: 'exact' })
+			.eq('estado', assignedToCurrentUser ? 'EN_PROGRESO' : 'ABIERTO')
+			.order('created_at', { ascending: false })
+			.order('id', { ascending: false })
+			.range(from, to);
+		query = assignedToCurrentUser ? query.eq('tecnico_id', user.id) : query.is('tecnico_id', null);
+		const { data, error, count } = await query;
+		if (error) {
+			response.status(503).json({ error: 'No se pudo cargar la bandeja.' });
+			return;
+		}
+		response.json({ items: data ?? [], page, pageSize, total: count ?? 0 });
+	} catch {
+		response.status(503).json({ error: 'No se pudo cargar la bandeja.' });
+	}
+}
+
+app.get('/tickets/bandeja/sin-asignar', requireAuth, (request: AuthenticatedRequest, response) => getQueueTickets(request, response, false));
+app.get('/tickets/bandeja/asignados', requireAuth, (request: AuthenticatedRequest, response) => getQueueTickets(request, response, true));
+
 app.get('/tickets/:id', requireAuth, async (request: AuthenticatedRequest, response) => {
 	const rawTicketId = Array.isArray(request.params.id) ? request.params.id[0] : request.params.id;
 	const ticketId = getTicketId(rawTicketId);
@@ -221,6 +261,94 @@ app.get('/tickets/:id', requireAuth, async (request: AuthenticatedRequest, respo
 		response.status(503).json({ error: 'No se pudo cargar el ticket.' });
 	}
 });
+
+app.post('/tickets/:id/tomar', requireAuth, async (request: AuthenticatedRequest, response) => {
+	const rawTicketId = Array.isArray(request.params.id) ? request.params.id[0] : request.params.id;
+	const ticketId = getTicketId(rawTicketId);
+	if (!ticketId) {
+		notFound(response);
+		return;
+	}
+
+	try {
+		const { supabase, profile } = authOf(request);
+		if (profile.rol_codigo !== 'TECNICO') {
+			response.status(403).json({ error: 'Solo un técnico puede tomar tickets.' });
+			return;
+		}
+		const { data, error } = await supabase.rpc('tomar_ticket_controlado', { p_ticket_id: ticketId });
+		if (error) {
+			if (error.code === 'P0002') {
+				response.status(409).json({ error: 'El ticket ya fue tomado o no está disponible.' });
+				return;
+			}
+			if (error.code === '42501') {
+				response.status(403).json({ error: 'No tienes permiso para tomar este ticket.' });
+				return;
+			}
+			response.status(400).json({ error: 'No se pudo tomar el ticket.' });
+			return;
+		}
+		const ticket = Array.isArray(data) ? data[0] : data;
+		response.status(200).json({ ticket });
+	} catch {
+		response.status(503).json({ error: 'No se pudo tomar el ticket.' });
+	}
+});
+
+async function lifecycleAction(request: AuthenticatedRequest, response: Response, action: 'resolver' | 'cerrar' | 'reabrir') {
+	const rawTicketId = Array.isArray(request.params.id) ? request.params.id[0] : request.params.id;
+	const ticketId = getTicketId(rawTicketId);
+	if (!ticketId) {
+		notFound(response);
+		return;
+	}
+	try {
+		const { supabase } = authOf(request);
+		let functionName = '';
+		let args: Record<string, string> = { p_ticket_id: ticketId };
+		if (action === 'resolver') {
+			const parsed = resolutionSchema.safeParse(request.body);
+			if (!parsed.success) {
+				response.status(400).json({ error: 'La resolución debe tener entre 10 y 3000 caracteres.' });
+				return;
+			}
+			functionName = 'resolver_ticket_controlado';
+			args = { ...args, p_resolucion: parsed.data.resolucion };
+		} else if (action === 'reabrir') {
+			const parsed = reopenSchema.safeParse(request.body);
+			if (!parsed.success) {
+				response.status(400).json({ error: 'El motivo debe tener entre 3 y 1000 caracteres.' });
+				return;
+			}
+			functionName = 'reabrir_ticket_controlado';
+			args = { ...args, p_motivo: parsed.data.motivo };
+		} else {
+			functionName = 'cerrar_ticket_controlado';
+		}
+
+		const { data, error } = await supabase.rpc(functionName, args);
+		if (error) {
+			if (error.code === '42501') {
+				response.status(403).json({ error: 'No tienes permiso para esta acción.' });
+				return;
+			}
+			if (error.code === 'P0002') {
+				response.status(409).json({ error: 'El ticket ya no está disponible para esta transición.' });
+				return;
+			}
+			response.status(400).json({ error: 'No se pudo completar la transición.' });
+			return;
+		}
+		response.status(200).json({ ticket: Array.isArray(data) ? data[0] : data });
+	} catch {
+		response.status(503).json({ error: 'No se pudo completar la transición.' });
+	}
+}
+
+app.post('/tickets/:id/resolver', requireAuth, (request: AuthenticatedRequest, response) => lifecycleAction(request, response, 'resolver'));
+app.post('/tickets/:id/cerrar', requireAuth, (request: AuthenticatedRequest, response) => lifecycleAction(request, response, 'cerrar'));
+app.post('/tickets/:id/reabrir', requireAuth, (request: AuthenticatedRequest, response) => lifecycleAction(request, response, 'reabrir'));
 
 app.post('/tickets', requireAuth, async (request: AuthenticatedRequest, response) => {
 	const input = ticketInputSchema.safeParse(request.body);

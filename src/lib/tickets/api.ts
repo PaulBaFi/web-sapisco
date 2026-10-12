@@ -84,6 +84,27 @@ export async function getTickets(token: string, page: number, pageSize: number) 
 	return request<{ items: TicketListItem[]; page: number; pageSize: number; total: number }>(token, `/tickets?page=${page}&pageSize=${pageSize}`);
 }
 
+export async function getSupportTickets(token: string, tab: 'unassigned' | 'mine', page: number, pageSize: number) {
+	const path = tab === 'unassigned' ? '/tickets/bandeja/sin-asignar' : '/tickets/bandeja/asignados';
+	return request<{ items: TicketListItem[]; page: number; pageSize: number; total: number }>(token, `${path}?page=${page}&pageSize=${pageSize}`);
+}
+
+export async function takeTicket(token: string, id: string) {
+	return request<{ ticket: TicketDetail }>(token, `/tickets/${encodeURIComponent(id)}/tomar`, { method: 'POST' });
+}
+
+export async function resolveTicket(token: string, id: string, resolucion: string) {
+	return request<{ ticket: TicketDetail }>(token, `/tickets/${encodeURIComponent(id)}/resolver`, { method: 'POST', body: JSON.stringify({ resolucion }) });
+}
+
+export async function closeTicket(token: string, id: string) {
+	return request<{ ticket: TicketDetail }>(token, `/tickets/${encodeURIComponent(id)}/cerrar`, { method: 'POST' });
+}
+
+export async function reopenTicket(token: string, id: string, motivo: string) {
+	return request<{ ticket: TicketDetail }>(token, `/tickets/${encodeURIComponent(id)}/reabrir`, { method: 'POST', body: JSON.stringify({ motivo }) });
+}
+
 export async function getTicket(token: string, id: string) {
 	return request<{ ticket: TicketDetail; history: TicketHistory[] }>(token, `/tickets/${encodeURIComponent(id)}`);
 }

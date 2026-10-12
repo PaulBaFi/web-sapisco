@@ -1,0 +1,7 @@
+{
+  "apiUrl": "http://127.0.0.1:3001",
+  "secondTechnician": {
+    "email": "tecnico2.sapisco@example.com",
+    "password": "REPLACE_LOCALLY"
+  }
+}

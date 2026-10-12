@@ -47,6 +47,13 @@ API. La API también necesita `SUPABASE_URL` y
 - `POST /tickets`: requiere Bearer; solo acepta título, descripción, categoría
   y prioridad. La base obtiene solicitante y área, fuerza `ABIERTO`, deja el
   técnico en `NULL` y genera el código.
+- `GET /tickets/bandeja/sin-asignar?page=1&pageSize=10`: requiere un perfil
+  `TECNICO` o `ADMIN` activo y devuelve tickets `ABIERTO` sin técnico.
+- `GET /tickets/bandeja/asignados?page=1&pageSize=10`: devuelve tickets
+  `EN_PROGRESO` asignados al usuario autenticado.
+- `POST /tickets/:id/tomar`: solo un técnico activo puede ejecutarlo. La
+  operación atómica cambia el ticket a `EN_PROGRESO`, asigna el técnico y
+  registra la primera atención e historial.
 
 La API valida el token con `supabase.auth.getUser(token)` y consulta el perfil
 activo con el mismo cliente Supabase por solicitud. Los errores de recursos no
@@ -73,7 +80,55 @@ Antes de declararla completa se debe añadir/verificar manualmente:
 - usuario inactivo;
 - detalle de ticket ajeno para solicitante;
 - actor e historial creados por el trigger;
-- intento directo de escritura REST, que debe seguir devolviendo 401/403.
+ - intento directo de escritura REST, que debe seguir devolviendo 401/403.
+
+## Toma atómica
+
+Aplicar primero:
+
+```text
+supabase/migrations/20261011000400_take_ticket.sql
+```
+
+Después reconstruir la API:
+
+```powershell
+docker compose up --build -d --force-recreate tickets
+```
+
+La sentencia `UPDATE ... WHERE estado = 'ABIERTO' AND tecnico_id IS NULL`
+está dentro de una función `SECURITY DEFINER`; dos solicitudes simultáneas
+solo pueden obtener la misma fila una vez. El segundo intento recibe conflicto
+409 desde la API.
+
+La comprobación concurrente requiere dos cuentas activas con rol `TECNICO` y
+un ticket abierto sin asignar. No se debe simular si falta la segunda cuenta:
+créala desde **Authentication → Users**, asocia su perfil en
+`public.usuarios` con `rol_codigo = 'TECNICO'`, y usa dos sesiones reales para
+enviar simultáneamente `POST /tickets/:id/tomar`.
+
+## Ciclo de resolución y cierre
+
+Aplicar después de la migración de toma:
+
+```text
+supabase/migrations/20261011000500_ticket_lifecycle.sql
+```
+
+Después reconstruir la API:
+
+```powershell
+docker compose up --build -d --force-recreate tickets
+```
+
+La prueba automatizada local es:
+
+```powershell
+node scripts/ticket-lifecycle-check.mjs
+```
+
+Crea un ticket nuevo identificado para la prueba y no modifica tickets
+anteriores. Si la migración no está aplicada, se detiene antes de crear datos.
 
 ## Estado de esta etapa
 

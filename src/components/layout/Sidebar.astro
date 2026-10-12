@@ -10,6 +10,8 @@ interface Props {
 const { profile } = Astro.props;
 const isDashboard = Astro.url.pathname === '/dashboard';
 const isTickets = Astro.url.pathname.startsWith('/dashboard/tickets');
+const isSupport = Astro.url.pathname.startsWith('/dashboard/soporte');
+const canAccessSupport = profile.rol_codigo === 'TECNICO' || profile.rol_codigo === 'ADMIN';
 ---
 
 <aside class="flex flex-col gap-6 border-b border-border bg-surface px-4 py-5 lg:sticky lg:top-0 lg:min-h-screen lg:border-b-0 lg:border-r lg:px-5 lg:py-7" aria-label="Navegación principal">
@@ -23,5 +25,6 @@ const isTickets = Astro.url.pathname.startsWith('/dashboard/tickets');
 	<nav class="grid gap-1" aria-label="Secciones">
 		<a class:list={["rounded-lg px-3 py-2.5 text-sm font-medium transition-colors hover:bg-surface-muted", { "bg-primary text-on-primary hover:bg-primary-hover": isDashboard, "text-text": !isDashboard }]} href="/dashboard" aria-current={isDashboard ? 'page' : undefined}>Inicio</a>
 		<a class:list={["rounded-lg px-3 py-2.5 text-sm font-medium transition-colors hover:bg-surface-muted", { "bg-primary text-on-primary hover:bg-primary-hover": isTickets, "text-text": !isTickets }]} href="/dashboard/tickets" aria-current={isTickets ? 'page' : undefined}>Mis tickets</a>
+		{canAccessSupport && <a class:list={["rounded-lg px-3 py-2.5 text-sm font-medium transition-colors hover:bg-surface-muted", { "bg-primary text-on-primary hover:bg-primary-hover": isSupport, "text-text": !isSupport }]} href="/dashboard/soporte" aria-current={isSupport ? 'page' : undefined}>Bandeja de soporte</a>}
 	</nav>
 </aside>
