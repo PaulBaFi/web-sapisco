@@ -1,0 +1,91 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: 22.19.0
+
+jobs:
+  web:
+    name: Web checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      # Placeholders only: this job never connects to Supabase or the APIs.
+      PUBLIC_SUPABASE_URL: https://ci-placeholder.invalid.supabase.co
+      PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-placeholder-public-key
+      TICKETS_API_URL: https://tickets-ci-placeholder.invalid
+      REPORTS_API_URL: https://reports-ci-placeholder.invalid
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - name: Install web dependencies
+        run: npm ci --include=optional
+
+      - name: Check Astro
+        run: npm run check
+
+      - name: Build Astro
+        run: npm run build
+
+  services:
+    name: Services checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [tickets, reports]
+    defaults:
+      run:
+        working-directory: services/${{ matrix.service }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: services/${{ matrix.service }}/package-lock.json
+
+      - name: Install service dependencies
+        run: npm ci --include=optional
+
+      - name: Check service
+        run: npm run check
+
+      - name: Build service
+        run: npm run build
+
+  docker:
+    name: Build Docker images
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs:
+      - web
+      - services
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build tickets image
+        run: docker build --file services/tickets/Dockerfile --tag web-sapisco-tickets:ci services/tickets
+
+      - name: Build reports image
+        run: docker build --file services/reports/Dockerfile --tag web-sapisco-reports:ci services/reports
