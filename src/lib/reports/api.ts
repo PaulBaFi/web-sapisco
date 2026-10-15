@@ -11,10 +11,22 @@ export type ReportSummary = {
 
 export async function getReportSummary(token: string, filters: { desde?: string; hasta?: string; area_id?: string }) {
   const base = import.meta.env.REPORTS_API_URL;
-  if (!base) throw new Error('La API de reportes no está configurada.');
+  const path = '/reports/summary';
+  if (!base) {
+    console.info('[reports-api-config]', JSON.stringify({ configured: false }));
+    throw new Error('La API de reportes no está configurada.');
+  }
   const params = new URLSearchParams();
   Object.entries(filters).forEach(([key, value]) => { if (value) params.set(key, value); });
-  const response = await fetch(`${base.replace(/\/$/, '')}/reports/summary?${params}`, { headers: { Accept: 'application/json', Authorization: `Bearer ${token}` } });
+  console.info('[reports-api-request]', JSON.stringify({ tokenPresent: Boolean(token), path }));
+  let response: Response;
+  try {
+    response = await fetch(`${base.replace(/\/$/, '')}${path}?${params}`, { headers: { Accept: 'application/json', Authorization: `Bearer ${token}` } });
+  } catch {
+    console.info('[reports-api-transport-error]', JSON.stringify({ tokenPresent: Boolean(token), path }));
+    throw new Error('No se pudo conectar con la API de reportes.');
+  }
+  console.info('[reports-api-response]', JSON.stringify({ tokenPresent: Boolean(token), path, httpStatus: response.status, contentType: response.headers.get('content-type') ?? null }));
   const text = await response.text();
   let data: ReportSummary | null = null;
   try { data = text ? JSON.parse(text) as ReportSummary : null; } catch { data = null; }
