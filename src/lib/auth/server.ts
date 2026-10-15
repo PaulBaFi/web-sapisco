@@ -12,17 +12,20 @@ export type AppAuthContext = {
 
 export async function getAppAuthContext(context: APIContext, responseHeaders: Headers): Promise<AppAuthContext | null> {
 	const supabase = createSupabaseServerClient(context.request, context.cookies, responseHeaders);
-	const { data: claimsData } = await supabase.auth.getClaims();
-	const userId = claimsData?.claims?.sub;
+	let claims: Record<string, unknown> | null = context.locals.authAttempted ? context.locals.authClaims ?? null : null;
+	if (!context.locals.authAttempted) {
+		const { data } = await supabase.auth.getClaims();
+		claims = data?.claims as Record<string, unknown> | null;
+	}
+	if (context.locals.authTransientError) return null;
+	const userId = claims?.sub;
 	if (!userId || typeof userId !== 'string') {
-		console.info('[tickets-auth-context]', JSON.stringify({ claimsPresent: false, sessionPresent: false }));
 		return null;
 	}
 
 	const { data: sessionData } = await supabase.auth.getSession();
 	const accessToken = sessionData.session?.access_token;
 	if (!accessToken) {
-		console.info('[tickets-auth-context]', JSON.stringify({ claimsPresent: true, sessionPresent: false }));
 		return null;
 	}
 
@@ -32,7 +35,6 @@ export async function getAppAuthContext(context: APIContext, responseHeaders: He
 		.eq('id', userId)
 		.maybeSingle();
 	if (error || !profile || !profile.activo) {
-		console.info('[tickets-auth-context]', JSON.stringify({ claimsPresent: true, sessionPresent: true, profilePresent: Boolean(profile), profileActive: profile?.activo ?? false, profileQueryError: Boolean(error) }));
 		return null;
 	}
 
