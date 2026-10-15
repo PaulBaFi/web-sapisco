@@ -1,0 +1,22 @@
+# Isolated recovery stack. It intentionally has no migrations or seed files.
+project_id = "web-sapisco-recovery"
+
+[api]
+port = 55421
+
+[db]
+port = 55422
+shadow_port = 55420
+major_version = 17
+
+[db.migrations]
+enabled = false
+
+[db.seed]
+enabled = false
+
+[studio]
+port = 55423
+
+[local_smtp]
+port = 55424

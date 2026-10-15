@@ -1,0 +1,6 @@
+# Leave null for a personal Vercel account. Do not put API tokens here.
+vercel_team_id = null
+
+web_project_name     = "web-sapisco"
+tickets_project_name = "api-sapisco-tickets"
+reports_project_name = "api-sapisco-reports"

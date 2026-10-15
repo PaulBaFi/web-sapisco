@@ -36,3 +36,30 @@ scripts/rls-inactive-session.local.json
 scripts/tickets-api-check.local.json
 scripts/take-concurrency.local.json
 scripts/inactive-technician-check.local.json
+
+# Terraform: never commit local state, plans, variables or credentials.
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfplan.*
+*.plan
+*.plan.*
+*.tfvars
+*.tfvars.json
+!terraform.tfvars.example
+crash.log
+crash.*.log
+*.token
+.vercel-token
+vercel-token*
+supabase/*.password
+supabase/*.credentials
+supabase/*.secret
+supabase-recovery/.env*
+
+# Supabase dumps and local backup artifacts.
+backups/
+supabase/backups/
+*.dump
+*.dump.*

@@ -1,0 +1,4 @@
+# Generated local recovery state and credentials.
+.branches/
+.temp/
+.env*
