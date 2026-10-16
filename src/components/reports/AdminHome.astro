@@ -1,0 +1,17 @@
+---
+import type { AdminHome as AdminHomeData } from '@/lib/reports/api';
+import AdminHomeCharts from '@/components/reports/AdminHomeCharts';
+import StatCard from '@/components/ui/StatCard.astro';
+
+interface Props { data: AdminHomeData; monthLabel: string }
+const { data } = Astro.props;
+---
+
+<section class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-5" aria-label="Indicadores del mes">
+	<StatCard label="Creados" value={data.kpis.created} description="Tickets este mes" />
+	<StatCard label="Resueltos" value={data.kpis.resolved} description="Tickets este mes" />
+	<StatCard label="Cancelados" value={data.kpis.cancelled} description="Tickets este mes" />
+	<StatCard label="Vigentes" value={data.kpis.currentPending} description="Abiertos + en progreso" />
+	<StatCard label="Primera atención" value={data.kpis.firstAttention.averageMinutes === null ? 'Sin datos' : `${data.kpis.firstAttention.averageMinutes} min`} description={`${data.kpis.firstAttention.cases} casos sin respuesta`} />
+</section>
+<AdminHomeCharts client:load topResolvers={data.topResolvers} stateDistribution={data.stateDistribution} daily={data.daily} />

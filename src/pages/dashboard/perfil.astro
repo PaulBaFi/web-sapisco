@@ -1,0 +1,168 @@
+---
+import AppShell from "@/components/layout/AppShell.astro";
+import Layout from "@/layouts/Layout.astro";
+import PageHeader from "@/components/ui/PageHeader.astro";
+import { getAppAuthContext } from "@/lib/auth/server";
+import { applyResponseHeaders } from "@/lib/supabase/server";
+import { UserRound, Mail, Building2, ShieldCheck, Info } from "@lucide/astro";
+
+const responseHeaders = new Headers();
+const auth = await getAppAuthContext(Astro, responseHeaders).catch(() => null);
+
+if (!auth) {
+  applyResponseHeaders(Astro.response, responseHeaders);
+  return Astro.redirect("/login", 303);
+}
+
+applyResponseHeaders(Astro.response, responseHeaders);
+
+const profile = auth.profile;
+
+const iniciales =
+  (profile.nombre ?? "")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((parte) => parte[0])
+    .join("")
+    .toUpperCase() || "U";
+
+const roles: Record<string, string> = {
+  ADMIN: "Administrador",
+  TECNICO: "Técnico de soporte",
+  SOLICITANTE: "Solicitante",
+};
+
+const rolNombre = roles[profile.rol_codigo] ?? profile.rol_codigo;
+---
+
+<Layout title="Mi perfil">
+  <AppShell title="Mi perfil" profile={profile}>
+    <PageHeader
+      title="Mi perfil"
+      description="Consulta tu información personal y los datos de tu cuenta."
+    />
+
+    <div class="mt-6 grid items-start gap-6 lg:grid-cols-[300px_minmax(0,1fr)]">
+      <!-- Identidad -->
+      <section
+        class="overflow-hidden rounded-panel border border-border bg-surface"
+        aria-labelledby="profile-name"
+      >
+        <div class="h-20 border-b border-border bg-primary"></div>
+
+        <div class="px-6 pb-6">
+          <div
+            class="relative -mt-10 flex size-20 items-center justify-center rounded-2xl border-4 border-surface bg-surface-muted text-2xl font-bold text-primary"
+            aria-hidden="true"
+          >
+            {iniciales}
+          </div>
+
+          <h2
+            id="profile-name"
+            class="mt-4 text-xl font-semibold tracking-tight text-text"
+          >
+            {profile.nombre}
+          </h2>
+
+          <p class="mt-1 text-sm text-text-muted">{rolNombre}</p>
+
+          <span
+            class="mt-4 inline-flex items-center gap-2 rounded-full border border-border bg-surface-muted px-3 py-1 text-xs font-medium text-text"
+          >
+            <span
+              class:list={[
+                "size-1.5 rounded-full",
+                profile.activo ? "bg-green-500" : "bg-text-muted",
+              ]}
+              aria-hidden="true"></span>
+            {profile.activo ? "Cuenta activa" : "Cuenta inactiva"}
+          </span>
+
+          <div class="mt-6 border-t border-border pt-5">
+            <p
+              class="text-xs font-semibold uppercase tracking-wider text-text-muted"
+            >
+              Organización
+            </p>
+            <p class="mt-2 text-sm font-medium text-text">SACOS PISCO S.A.C.</p>
+            <p class="mt-1 text-sm text-text-muted">Sistema de soporte TI</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Información de la cuenta -->
+      <section
+        class="min-w-0 overflow-hidden rounded-panel border border-border bg-surface"
+        aria-labelledby="account-title"
+      >
+        <header class="border-b border-border px-6 py-5">
+          <h2 id="account-title" class="font-semibold text-text">
+            Información de la cuenta
+          </h2>
+          <p class="mt-1 text-sm text-text-muted">
+            Datos registrados por administración.
+          </p>
+        </header>
+
+        <dl class="grid gap-x-8 px-6 sm:grid-cols-2">
+          <div class="border-b border-border py-6">
+            <dt class="flex items-center gap-2 text-sm text-text-muted">
+              <UserRound size={17} aria-hidden="true" />
+              Nombre completo
+            </dt>
+            <dd class="mt-2 break-words font-medium text-text">
+              {profile.nombre}
+            </dd>
+          </div>
+
+          <div class="border-b border-border py-6">
+            <dt class="flex items-center gap-2 text-sm text-text-muted">
+              <Mail size={17} aria-hidden="true" />
+              Correo electrónico
+            </dt>
+            <dd class="mt-2 break-words font-medium text-text">
+              {profile.email ?? "No disponible"}
+            </dd>
+          </div>
+
+          <div class="border-b border-border py-6 sm:border-b-0">
+            <dt class="flex items-center gap-2 text-sm text-text-muted">
+              <Building2 size={17} aria-hidden="true" />
+              Área de trabajo
+            </dt>
+            <dd class="mt-2 break-words font-medium text-text">
+              {profile.area_nombre ?? "Sin área asignada"}
+            </dd>
+          </div>
+
+          <div class="py-6">
+            <dt class="flex items-center gap-2 text-sm text-text-muted">
+              <ShieldCheck size={17} aria-hidden="true" />
+              Rol en el sistema
+            </dt>
+            <dd class="mt-2 font-medium text-text">
+              {rolNombre}
+            </dd>
+          </div>
+        </dl>
+
+        <footer
+          class="flex items-start gap-3 border-t border-border bg-surface-muted px-6 py-4"
+        >
+          <Info
+            size={18}
+            class="mt-0.5 shrink-0 text-primary"
+            aria-hidden="true"
+          />
+          <p class="text-sm leading-relaxed text-text-muted">
+            Si algún dato es incorrecto, solicita su actualización a
+            administración.
+          </p>
+        </footer>
+      </section>
+    </div>
+  </AppShell>
+</Layout>

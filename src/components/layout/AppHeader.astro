@@ -1,0 +1,65 @@
+---
+import AppNavigation from "@/components/layout/AppNavigation.astro";
+import { Plus } from "@lucide/astro";
+import { brand } from "@/lib/config/brand";
+
+interface Props {
+  title: string;
+  profile: { rol_codigo: "SOLICITANTE" | "TECNICO" | "ADMIN" };
+}
+
+const { title, profile } = Astro.props;
+const currentPath = Astro.url.pathname;
+---
+
+<div class="sticky top-0 left-0 z-999 w-full shadow-md shadow-slate-400/20 border-b border-border bg-surface">
+  <div
+    class="mx-auto flex min-h-16 max-w-7xl items-center gap-5 px-4 sm:px-6 lg:px-8"
+  >
+    <a
+      class="flex w-36 shrink-0 items-center"
+      href="/dashboard"
+      ><img
+        class="w-full object-contain"
+        src={brand.logoSrc}
+        alt={brand.logoAlt}
+        width="180"
+        height="80"
+      /></a
+    >
+    <h1 class="sr-only">{title}</h1>
+    <AppNavigation role={profile.rol_codigo} currentPath={currentPath} />
+    <div class="ml-auto flex shrink-0 items-center gap-2">
+      <a
+        class="hidden min-h-10 items-center gap-2 rounded-control bg-primary px-4 text-sm font-semibold text-on-primary hover:bg-primary-hover sm:inline-flex"
+        href="/dashboard/tickets/nuevo"
+        ><Plus size={18} stroke-width={1.8} aria-hidden="true" />Crear ticket</a
+      >
+      <details class="relative xl:hidden">
+        <summary
+          class="flex min-h-10 cursor-pointer list-none items-center rounded-control border border-border px-3 text-sm font-semibold text-text hover:bg-surface-muted focus-visible:outline-focus"
+          >Menú</summary
+        >
+        <div
+          class="absolute right-0 top-12 z-40 w-64 border border-border bg-surface p-2 shadow-sm"
+        >
+          <div class="mb-2 border-b border-border px-2 pb-2">
+            <span class="text-sm font-semibold text-text">Navegación</span><span
+              class="sr-only">Cerrar con Escape</span>
+          </div>
+          <AppNavigation
+            role={profile.rol_codigo}
+            currentPath={currentPath}
+            mobile
+          />
+          <a
+            class="mt-2 inline-flex items-center gap-2 rounded-control bg-primary px-3 py-2 text-sm font-semibold text-on-primary hover:bg-primary-hover"
+            href="/dashboard/tickets/nuevo"
+            ><Plus size={18} stroke-width={1.8} aria-hidden="true" />Crear
+            ticket</a
+          >
+        </div>
+      </details>
+    </div>
+  </div>
+</div>

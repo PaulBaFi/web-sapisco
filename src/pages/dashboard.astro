@@ -1,81 +1,260 @@
 ---
-import AppShell from '@/components/layout/AppShell.astro';
-import Button from '@/components/ui/Button.astro';
-import Layout from '@/layouts/Layout.astro';
-import type { UserProfile } from '@/lib/auth/types';
-import { applyResponseHeaders, createSupabaseServerClient } from '@/lib/supabase/server';
+import AppShell from "@/components/layout/AppShell.astro";
+import Layout from "@/layouts/Layout.astro";
+import AdminHome from "@/components/reports/AdminHome.astro";
+import PageHeader from "@/components/ui/PageHeader.astro";
+import SectionPanel from "@/components/ui/SectionPanel.astro";
+import StatCard from "@/components/ui/StatCard.astro";
+import { getAppAuthContext } from "@/lib/auth/server";
+import { getAdminHome } from "@/lib/reports/api";
+import {
+  getSupportTickets,
+  getTickets,
+  type TicketListItem,
+} from "@/lib/tickets/api";
+import { applyResponseHeaders } from "@/lib/supabase/server";
 
 const responseHeaders = new Headers();
-let profile: UserProfile | null = null;
-let accessMessage = '';
+const auth = await getAppAuthContext(Astro, responseHeaders).catch(() => null);
+if (!auth) {
+  applyResponseHeaders(Astro.response, responseHeaders);
+  return Astro.redirect("/login", 303);
+}
 
-try {
-	const supabase = createSupabaseServerClient(Astro.request, Astro.cookies, responseHeaders);
-	const { data: claimsData } = await supabase.auth.getClaims();
-	const userId = claimsData?.claims?.sub;
+const pageSize = 5;
+const formatDate = (value: string) =>
+  new Intl.DateTimeFormat("es-PE", {
+    dateStyle: "medium",
+    timeZone: "America/Lima",
+  }).format(new Date(value));
+const statusLabel = (value: string) => value.replaceAll("_", " ");
+const statusStyles: Record<string, string> = {
+  ABIERTO: "bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-200",
+  EN_PROGRESO:
+    "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-200",
+  RESUELTO:
+    "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200",
+  CERRADO: "bg-surface-muted text-text-muted",
+  CANCELADO: "bg-red-100 text-red-800 dark:bg-red-950/60 dark:text-red-200",
+};
 
-	if (!userId || typeof userId !== 'string') {
-		applyResponseHeaders(Astro.response, responseHeaders);
-		return Astro.redirect('/login', 303);
-	}
+type TicketResult = { items: TicketListItem[]; total: number };
+let ownTickets: TicketResult | null = null;
+let unassignedTickets: TicketResult | null = null;
+let assignedTickets: TicketResult | null = null;
+let adminHome: Awaited<ReturnType<typeof getAdminHome>>["data"] = null;
+let dashboardError = false;
 
-	const { data: userData, error: profileError } = await supabase
-		.from('usuarios')
-		.select('nombre, rol_codigo, area_id, activo')
-		.eq('id', userId)
-		.maybeSingle();
+if (auth.profile.rol_codigo === "SOLICITANTE") {
+  const result = await getTickets(auth.accessToken, 1, pageSize).catch(() => ({
+    status: 503,
+    data: null,
+  }));
+  if (result.status === 200 && result.data)
+    ownTickets = { items: result.data.items, total: result.data.total };
+  else dashboardError = true;
+}
 
-	if (profileError) {
-		accessMessage = 'No se pudo verificar tu perfil. Contacta a administración.';
-	} else if (!userData) {
-		accessMessage = 'Tu cuenta no tiene un perfil habilitado. Contacta a administración.';
-	} else if (!userData.activo) {
-		accessMessage = 'Tu perfil está inactivo. Contacta a administración para solicitar acceso.';
-	} else {
-		const { data: areaData } = await supabase.from('areas').select('nombre').eq('id', userData.area_id).maybeSingle();
-		profile = {
-			nombre: userData.nombre,
-			rol_codigo: userData.rol_codigo,
-			area_nombre: areaData?.nombre ?? 'Área no disponible',
-			activo: userData.activo,
-		};
-	}
-} catch {
-		accessMessage = 'No se pudo verificar tu sesión. Inténtalo nuevamente.';
+if (auth.profile.rol_codigo === "TECNICO") {
+  const [unassignedResult, assignedResult] = await Promise.all([
+    getSupportTickets(auth.accessToken, "unassigned", 1, pageSize).catch(
+      () => ({ status: 503, data: null }),
+    ),
+    getSupportTickets(auth.accessToken, "mine", 1, pageSize).catch(() => ({
+      status: 503,
+      data: null,
+    })),
+  ]);
+  if (unassignedResult.status === 200 && unassignedResult.data)
+    unassignedTickets = {
+      items: unassignedResult.data.items,
+      total: unassignedResult.data.total,
+    };
+  if (assignedResult.status === 200 && assignedResult.data)
+    assignedTickets = {
+      items: assignedResult.data.items,
+      total: assignedResult.data.total,
+    };
+  if (!unassignedTickets || !assignedTickets) dashboardError = true;
+}
+
+if (auth.profile.rol_codigo === "ADMIN") {
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone: "America/Lima", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
+  const year = parts.find((part) => part.type === "year")?.value ?? "";
+  const month = parts.find((part) => part.type === "month")?.value ?? "";
+  const day = parts.find((part) => part.type === "day")?.value ?? "";
+  const desde = `${year}-${month}-01`;
+  const hasta = `${year}-${month}-${day}`;
+  const result = await getAdminHome(auth.accessToken, desde, hasta).catch(() => ({ status: 503, data: null }));
+  if (result.status === 200 && result.data) adminHome = result.data;
+  else dashboardError = true;
 }
 
 applyResponseHeaders(Astro.response, responseHeaders);
 ---
 
-{profile ? (
-	<Layout title="Panel Principal">
-		<AppShell title="Inicio" profile={profile}>
-			<div class="mb-8">
-				<h2 class="text-2xl font-bold tracking-tight text-text">Bienvenido, {profile.nombre}</h2>
-				<p class="mt-2 text-text-muted">Este es el punto de entrada al sistema de soporte TI.</p>
-			</div>
-			<section class="max-w-4xl rounded-2xl bg-surface p-6 shadow-sm ring-1 ring-black/5 sm:p-8 dark:ring-white/10" aria-labelledby="profile-heading">
-				<h3 id="profile-heading" class="text-lg font-bold text-text">Tu perfil</h3>
-				<dl class="mt-6 grid gap-3 sm:grid-cols-3">
-					<div class="rounded-xl bg-surface-muted p-4"><dt class="text-sm text-text-muted">Nombre</dt><dd class="mt-1 font-semibold text-text">{profile.nombre}</dd></div>
-					<div class="rounded-xl bg-surface-muted p-4"><dt class="text-sm text-text-muted">Rol</dt><dd class="mt-1 font-semibold text-text">{profile.rol_codigo}</dd></div>
-					<div class="rounded-xl bg-surface-muted p-4"><dt class="text-sm text-text-muted">Área</dt><dd class="mt-1 font-semibold text-text">{profile.area_nombre}</dd></div>
-				</dl>
-			</section>
-		</AppShell>
-	</Layout>
-) : (
-	<Layout title="Acceso restringido">
-		<main class="grid min-h-svh place-items-center bg-background px-4">
-			<section class="w-full max-w-xl rounded-2xl bg-surface p-7 shadow-sm ring-1 ring-black/5 dark:ring-white/10" aria-labelledby="access-denied-title">
-				<h1 id="access-denied-title" class="text-2xl font-bold text-text">Acceso restringido</h1>
-				<p class="mt-3 text-text-muted">{accessMessage}</p>
-				<div class="mt-6">
-				<form action="/auth/sign-out" method="POST">
-					<Button type="submit">Cerrar sesión</Button>
-				</form>
-				</div>
-			</section>
-		</main>
-	</Layout>
-)}
+<Layout title="Panel Principal">
+  <AppShell title="Inicio" profile={auth.profile}>
+        <PageHeader title={auth.profile.rol_codigo === "ADMIN" && adminHome ? `Resumen de ${new Intl.DateTimeFormat("es-PE", { month: "long", year: "numeric", timeZone: "America/Lima" }).format(new Date(`${adminHome.period.desde}T12:00:00-05:00`))}` : `Hola, ${auth.profile.nombre}`} description="Resumen operativo según tu rol.">
+      {
+        auth.profile.rol_codigo === "SOLICITANTE" && (
+          <a
+            slot="actions"
+            class="inline-flex min-h-10 items-center justify-center rounded-control bg-primary px-4 py-2 text-sm font-semibold text-on-primary hover:bg-primary-hover"
+            href="/dashboard/tickets/nuevo"
+          >
+            Nuevo ticket
+          </a>
+        )
+      }
+    </PageHeader>
+    {
+      dashboardError && (
+        <p
+          class="mt-6 rounded-control border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/60 dark:text-red-200"
+          role="alert"
+        >
+          No se pudo cargar todo el resumen. Inténtalo nuevamente.
+        </p>
+      )
+    }
+
+    {
+      auth.profile.rol_codigo === "SOLICITANTE" && ownTickets && (
+        <div class="mt-6 grid gap-6">
+          <StatCard
+            label="Mis tickets"
+            value={ownTickets.total}
+            description="Total autorizado"
+          />
+          <SectionPanel title="Tickets recientes">
+            {ownTickets.items.length > 0 ? (
+              <div class="table-scroll">
+                <table class="data-table min-w-155">
+                  <caption class="sr-only">Tickets recientes</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Código</th>
+                      <th scope="col">Título</th>
+                      <th scope="col">Estado</th>
+                      <th scope="col">Fecha</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {ownTickets.items.map((ticket) => (
+                      <tr>
+                        <td class="font-semibold text-primary">
+                          <a href={`/dashboard/tickets/${ticket.id}`}>
+                            {ticket.codigo}
+                          </a>
+                        </td>
+                        <td class="font-medium text-text">{ticket.titulo}</td>
+                        <td>
+                          <span
+                            class={`inline-flex rounded-control px-2 py-1 text-xs font-semibold ${statusStyles[ticket.estado] ?? "bg-surface-muted text-text-muted"}`}
+                          >
+                            {statusLabel(ticket.estado)}
+                          </span>
+                        </td>
+                        <td class="text-text-muted">
+                          {formatDate(ticket.created_at)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <p class="px-4 py-6 text-sm text-text-muted">
+                Aún no tienes tickets registrados.
+              </p>
+            )}
+          </SectionPanel>
+        </div>
+      )
+    }
+
+    {
+      auth.profile.rol_codigo === "TECNICO" &&
+        unassignedTickets &&
+        assignedTickets && (
+          <div class="mt-6 grid gap-6">
+            <div class="grid gap-4 sm:grid-cols-2">
+              <>
+                <StatCard
+                  label="Pendientes disponibles"
+                  value={unassignedTickets.total}
+                  description="Total autorizado"
+                />
+                <StatCard
+                  label="Mis asignados"
+                  value={assignedTickets.total}
+                  description="Total autorizado"
+                />
+              </>
+            </div>
+            <div class="grid gap-6 xl:grid-cols-2">
+              {[
+                { title: "Pendientes disponibles", result: unassignedTickets },
+                { title: "Mis asignados", result: assignedTickets },
+              ].map(({ title, result }) => (
+                <SectionPanel title={title}>
+                  <div>
+                    {result.items.length > 0 ? (
+                      <div class="table-scroll">
+                        <table class="data-table min-w-155">
+                          <caption class="sr-only">{title}</caption>
+                          <thead>
+                            <tr>
+                              <th scope="col">Código</th>
+                              <th scope="col">Título</th>
+                              <th scope="col">Estado</th>
+                              <th scope="col">Fecha</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {result.items.map((ticket) => (
+                              <tr>
+                                <td class="font-semibold text-primary">
+                                  <a href={`/dashboard/tickets/${ticket.id}`}>
+                                    {ticket.codigo}
+                                  </a>
+                                </td>
+                                <td class="font-medium text-text">
+                                  {ticket.titulo}
+                                </td>
+                                <td>
+                                  <span
+                                    class={`inline-flex rounded-control px-2 py-1 text-xs font-semibold ${statusStyles[ticket.estado] ?? "bg-surface-muted text-text-muted"}`}
+                                  >
+                                    {statusLabel(ticket.estado)}
+                                  </span>
+                                </td>
+                                <td class="text-text-muted">
+                                  {formatDate(ticket.created_at)}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    ) : (
+                      <p class="px-4 py-6 text-sm text-text-muted">
+                        No hay tickets en esta bandeja.
+                      </p>
+                    )}
+                  </div>
+                </SectionPanel>
+              ))}
+            </div>
+          </div>
+        )
+    }
+
+    {
+      auth.profile.rol_codigo === "ADMIN" && adminHome && (
+        <AdminHome data={adminHome} monthLabel={new Intl.DateTimeFormat("es-PE", { month: "long", year: "numeric", timeZone: "America/Lima" }).format(new Date(`${adminHome.period.desde}T12:00:00-05:00`))} />
+      )
+    }
+  </AppShell>
+</Layout>

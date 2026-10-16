@@ -12,16 +12,11 @@ export type AppAuthContext = {
 
 export async function getAppAuthContext(context: APIContext, responseHeaders: Headers): Promise<AppAuthContext | null> {
 	const supabase = createSupabaseServerClient(context.request, context.cookies, responseHeaders);
-	let claims: Record<string, unknown> | null = context.locals.authAttempted ? context.locals.authClaims ?? null : null;
-	if (!context.locals.authAttempted) {
-		const { data } = await supabase.auth.getClaims();
-		claims = data?.claims as Record<string, unknown> | null;
-	}
-	if (context.locals.authTransientError) return null;
-	const userId = claims?.sub;
-	if (!userId || typeof userId !== 'string') {
+	const { data: userData, error: userError } = await supabase.auth.getUser();
+	if (context.locals.authTransientError || userError || !userData.user) {
 		return null;
 	}
+	const userId = userData.user.id;
 
 	const { data: sessionData } = await supabase.auth.getSession();
 	const accessToken = sessionData.session?.access_token;
@@ -45,6 +40,7 @@ export async function getAppAuthContext(context: APIContext, responseHeaders: He
 		accessToken,
 		profile: {
 			nombre: profile.nombre,
+		email: userData.user.email ?? null,
 			rol_codigo: profile.rol_codigo,
 			area_id: profile.area_id,
 			area_nombre: area?.nombre ?? 'Área no disponible',

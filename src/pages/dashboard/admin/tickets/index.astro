@@ -1,27 +1,116 @@
 ---
-import AppShell from '@/components/layout/AppShell.astro';
-import Layout from '@/layouts/Layout.astro';
-import { getAdminTickets } from '@/lib/tickets/api';
-import { getAppAuthContext } from '@/lib/auth/server';
+import AppShell from "@/components/layout/AppShell.astro";
+import Layout from "@/layouts/Layout.astro";
+import TableFrame from "@/components/ui/TableFrame.astro";
+import TablePagination from "@/components/ui/TablePagination.astro";
+import { getAdminTickets } from "@/lib/tickets/api";
+import { getAppAuthContext } from "@/lib/auth/server";
 
 const responseHeaders = new Headers();
 const auth = await getAppAuthContext(Astro, responseHeaders).catch(() => null);
-if (!auth) return Astro.redirect('/login', 303);
-const pageValue = Number.parseInt(Astro.url.searchParams.get('page') ?? '1', 10);
+if (!auth) return Astro.redirect("/login", 303);
+const pageValue = Number.parseInt(
+  Astro.url.searchParams.get("page") ?? "1",
+  10,
+);
 const page = Number.isFinite(pageValue) && pageValue > 0 ? pageValue : 1;
-const result = auth.profile.rol_codigo === 'ADMIN' ? await getAdminTickets(auth.accessToken, page, 10).catch(() => ({ status: 503, data: null })) : { status: 403, data: null };
+const result =
+  auth.profile.rol_codigo === "ADMIN"
+    ? await getAdminTickets(auth.accessToken, page, 10).catch(() => ({
+        status: 503,
+        data: null,
+      }))
+    : { status: 403, data: null };
 const items = result.status === 200 && result.data ? result.data.items : [];
 const total = result.status === 200 && result.data ? result.data.total : 0;
-const totalPages = Math.max(1, Math.ceil(total / 10));
-const formatDate = (value: string) => new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Lima' }).format(new Date(value));
+const formatDate = (value: string) =>
+  new Intl.DateTimeFormat("es-PE", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "America/Lima",
+  }).format(new Date(value));
 ---
 
 <Layout title="Todos los tickets">
-	<AppShell title="Todos los tickets" profile={auth.profile}>
-		{auth.profile.rol_codigo === 'ADMIN' ? <>
-			<div class="mb-8"><h2 class="text-2xl font-bold tracking-tight text-text">Todos los tickets</h2><p class="mt-2 text-text-muted">Consulta global para administración. La asignación se realiza desde el detalle.</p></div>
-			{result.status === 200 && items.length > 0 ? <div class="overflow-x-auto rounded-2xl bg-surface shadow-sm ring-1 ring-black/5 dark:ring-white/10"><table class="min-w-[760px] w-full border-collapse text-left text-sm"><caption class="sr-only">Todos los tickets</caption><thead class="border-b border-border bg-surface-muted text-xs uppercase tracking-wide text-text-muted"><tr><th class="px-5 py-4" scope="col">Código</th><th class="px-5 py-4" scope="col">Título</th><th class="px-5 py-4" scope="col">Estado</th><th class="px-5 py-4" scope="col">Prioridad</th><th class="px-5 py-4" scope="col">Fecha</th></tr></thead><tbody>{items.map((ticket) => <tr class="border-b border-border last:border-0"><td class="px-5 py-4 font-semibold text-primary"><a href={`/dashboard/tickets/${ticket.id}`}>{ticket.codigo}</a></td><td class="px-5 py-4 font-medium text-text">{ticket.titulo}</td><td class="px-5 py-4 text-text-muted">{ticket.estado.replaceAll('_',' ')}</td><td class="px-5 py-4 capitalize text-text-muted">{ticket.prioridad}</td><td class="px-5 py-4 text-text-muted">{formatDate(ticket.created_at)}</td></tr>)}</tbody></table></div> : <section class="rounded-2xl bg-surface-muted p-10 text-center"><h3 class="text-lg font-bold text-text">No hay tickets para mostrar</h3><p class="mt-2 text-text-muted">La consulta administrativa no devolvió resultados.</p></section>}
-			<nav class="mt-5 flex justify-between text-sm text-text-muted" aria-label="Paginación administrativa"><span>Página {page} de {totalPages}</span><div class="flex gap-2">{page>1&&<a class="rounded-lg border border-border px-3 py-2 font-semibold hover:bg-surface-muted" href={`/dashboard/admin/tickets?page=${page-1}`}>Anterior</a>}{page<totalPages&&<a class="rounded-lg border border-border px-3 py-2 font-semibold hover:bg-surface-muted" href={`/dashboard/admin/tickets?page=${page+1}`}>Siguiente</a>}</div></nav>
-		</> : <section class="max-w-xl rounded-2xl bg-surface p-7 shadow-sm ring-1 ring-black/5 dark:ring-white/10"><h2 class="text-2xl font-bold text-text">Acceso restringido</h2><p class="mt-3 text-text-muted">Solo administración puede consultar todos los tickets.</p></section>}
-	</AppShell>
+  <AppShell title="Todos los tickets" profile={auth.profile}>
+    {
+      auth.profile.rol_codigo === "ADMIN" ? (
+        <>
+          <div class="mb-8">
+            <>
+              <h2 class="text-2xl font-bold tracking-tight text-text">
+                Todos los tickets
+              </h2>
+              <p class="mt-2 text-text-muted">
+                Consulta global para administración. La asignación se realiza
+                desde el detalle.
+              </p>
+            </>
+          </div>
+          {result.status === 200 && items.length > 0 ? (
+            <TableFrame title="Todos los tickets">
+              <table class="data-table min-w-190">
+                <caption class="sr-only">Todos los tickets</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Código</th>
+                    <th scope="col">Título</th>
+                    <th scope="col">Estado</th>
+                    <th scope="col">Prioridad</th>
+                    <th scope="col">Fecha</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {items.map((ticket) => (
+                    <tr>
+                      <td class="font-semibold text-primary">
+                        <a href={`/dashboard/tickets/${ticket.id}`}>
+                          {ticket.codigo}
+                        </a>
+                      </td>
+                      <td class="font-medium text-text">{ticket.titulo}</td>
+                      <td class="text-text-muted">
+                        {ticket.estado.replaceAll("_", " ")}
+                      </td>
+                      <td class="capitalize text-text-muted">
+                        {ticket.prioridad}
+                      </td>
+                      <td class="text-text-muted">
+                        {formatDate(ticket.created_at)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <TablePagination
+                slot="pagination"
+                page={page}
+                total={total}
+                pageSize={10}
+                href="/dashboard/admin/tickets"
+              />
+            </TableFrame>
+          ) : (
+            <section class="table-frame bg-surface-muted p-10 text-center">
+              <h3 class="text-lg font-bold text-text">
+                No hay tickets para mostrar
+              </h3>
+              <p class="mt-2 text-text-muted">
+                La consulta administrativa no devolvió resultados.
+              </p>
+            </section>
+          )}
+        </>
+      ) : (
+        <section class="max-w-xl rounded-2xl bg-surface p-7 shadow-sm ring-1 ring-black/5 dark:ring-white/10">
+          <>
+            <h2 class="text-2xl font-bold text-text">Acceso restringido</h2>
+            <p class="mt-3 text-text-muted">
+              Solo administración puede consultar todos los tickets.
+            </p>
+          </>
+        </section>
+      )
+    }
+  </AppShell>
 </Layout>

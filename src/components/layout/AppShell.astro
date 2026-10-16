@@ -1,23 +1,29 @@
 ---
-import Header from '@/components/layout/Header.astro';
-import Sidebar from '@/components/layout/Sidebar.astro';
-import type { UserProfile } from '@/lib/auth/types';
+import AppFooter from "@/components/layout/AppFooter.astro";
+import AppHeader from "@/components/layout/AppHeader.astro";
+import TopBar from "@/components/layout/TopBar.astro";
+import type { UserProfile } from "@/lib/auth/types";
 
 interface Props {
-	title: string;
-	profile: UserProfile;
+  title: string;
+  profile: UserProfile;
 }
 
 const { title, profile } = Astro.props;
 ---
 
-<div class="min-h-screen bg-background text-text lg:grid lg:grid-cols-[15rem_minmax(0,1fr)]">
-	<Sidebar profile={profile} />
-	<div class="min-w-0">
-		<Header title={title} />
-		<main id="main-content" class="mx-auto w-full max-w-360 px-4 py-6 sm:px-6 lg:px-8">
-			<a class="absolute left-2 top-2 -translate-y-24 rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-on-primary transition-transform focus:translate-y-0" href="#main-content">Saltar al contenido</a>
-			<slot />
-		</main>
-	</div>
+<div class="flex min-h-screen flex-col bg-background text-text">
+  <TopBar profile={profile} />
+  <AppHeader title={title} profile={profile} />
+  <main
+    id="main-content"
+    class="mx-auto flex w-full max-w-7xl flex-1 flex-col px-4 py-7 sm:px-6 lg:px-8"
+  >
+    <a
+      class="absolute left-2 top-2 z-50 -translate-y-24 rounded-md bg-primary px-3 py-2 text-sm font-semibold text-on-primary transition-transform focus:translate-y-0"
+      href="#main-content">Saltar al contenido</a
+    >
+    <slot />
+  </main>
+  <AppFooter />
 </div>

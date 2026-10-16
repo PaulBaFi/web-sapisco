@@ -1,0 +1,66 @@
+---
+import {
+  ChartNoAxesColumn,
+  House,
+  Inbox,
+  ListTodo,
+  Ticket,
+} from "@lucide/astro";
+import {
+  visibleNavigation,
+  type NavigationIcon,
+  type NavigationRole,
+} from "@/lib/config/navigation";
+
+interface Props {
+  role: NavigationRole;
+  currentPath: string;
+  mobile?: boolean;
+}
+
+const { role, currentPath, mobile = false } = Astro.props;
+const items = visibleNavigation(role);
+const icons: Record<NavigationIcon, typeof House> = {
+  home: House,
+  ticket: Ticket,
+  inbox: Inbox,
+  list: ListTodo,
+  chart: ChartNoAxesColumn,
+};
+const isActive = (href: string) =>
+  href === "/dashboard" ? currentPath === href : currentPath.startsWith(href);
+---
+
+<nav
+  class={mobile
+    ? "grid gap-1"
+    : "hidden min-w-0 flex-1 items-center justify-center gap-8 xl:flex"}
+  aria-label={mobile ? "Navegación móvil" : "Navegación principal"}
+>
+  {
+    items.map((item) => {
+      const Icon = icons[item.icon];
+      const active = isActive(item.href);
+      return (
+        <a
+          class:list={[
+            mobile
+              ? "rounded-control px-3 py-2 text-sm inline-flex gap-1 items-center"
+              : "relative inline-flex min-h-16 items-center gap-1 border-b-2 border-transparent text-sm font-medium",
+            {
+              "border-primary text-primary": active && !mobile,
+              "bg-surface-muted text-text": active && mobile,
+              "text-text-muted": !active && !mobile,
+              "text-text": !active && mobile,
+            },
+          ]}
+          href={item.href}
+          aria-current={active ? "page" : undefined}
+        >
+          <Icon size={17} stroke-width={1.8} aria-hidden="true" />
+          {item.label}
+        </a>
+      );
+    })
+  }
+</nav>

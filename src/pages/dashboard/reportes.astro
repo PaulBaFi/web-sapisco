@@ -1,47 +1,71 @@
 ---
 import AppShell from '@/components/layout/AppShell.astro';
 import Layout from '@/layouts/Layout.astro';
+import PageHeader from '@/components/ui/PageHeader.astro';
+import SectionPanel from '@/components/ui/SectionPanel.astro';
+import TableFrame from '@/components/ui/TableFrame.astro';
+import TablePagination from '@/components/ui/TablePagination.astro';
 import { getAppAuthContext } from '@/lib/auth/server';
-import { getReportSummary } from '@/lib/reports/api';
+import { getCategories, getTechnicians } from '@/lib/tickets/api';
+import { getCurrentReport, getIncidenceReport } from '@/lib/reports/api';
 
 const responseHeaders = new Headers();
 const auth = await getAppAuthContext(Astro, responseHeaders).catch(() => null);
 if (!auth) return Astro.redirect('/login', 303);
 const isAdmin = auth.profile.rol_codigo === 'ADMIN';
-const desde = Astro.url.searchParams.get('desde') ?? '';
-const hasta = Astro.url.searchParams.get('hasta') ?? '';
-const areaId = Astro.url.searchParams.get('area_id') ?? '';
+const tipo = Astro.url.searchParams.get('tipo') ?? 'incidencias';
+const generated = Astro.url.searchParams.get('generar') === '1';
+const filters = { desde: Astro.url.searchParams.get('desde') ?? '', hasta: Astro.url.searchParams.get('hasta') ?? '', area_id: Astro.url.searchParams.get('area_id') ?? '', estado: Astro.url.searchParams.get('estado') ?? '', categoria_id: Astro.url.searchParams.get('categoria_id') ?? '', prioridad: Astro.url.searchParams.get('prioridad') ?? '' };
+const page = Math.max(1, Number.parseInt(Astro.url.searchParams.get('pagina') ?? '1', 10));
+const currentFilters = { corte: Astro.url.searchParams.get('corte') ?? new Date().toISOString(), area_id: Astro.url.searchParams.get('area_id') ?? '', tecnico_id: Astro.url.searchParams.get('tecnico_id') ?? '', sin_asignar: Astro.url.searchParams.get('tecnico_id') === 'sin_asignar', prioridad: Astro.url.searchParams.get('prioridad') ?? '', estado: Astro.url.searchParams.get('estado') ?? '' };
 const areasResult = isAdmin ? await auth.supabase.from('areas').select('id,nombre').eq('activo', true).order('nombre') : { data: [] };
-const result = isAdmin ? await getReportSummary(auth.accessToken, { desde, hasta, area_id: areaId }).catch(() => ({ status: 503, data: null })) : { status: 403, data: null };
-const summary = result.status === 200 ? result.data : null;
-const formatAverage = (value: number | null) => value === null ? 'Sin casos' : `${value} minutos`;
-type BreakdownRow = { label: string; value: number };
-const breakdowns: Array<{ title: string; rows: BreakdownRow[] }> = [
-  { title: 'Por estado', rows: summary?.countsByStatus.map((row) => ({ label: row.estado, value: row.cantidad })) ?? [] },
-  { title: 'Por categoría', rows: summary?.byCategory.map((row) => ({ label: row.categoria ?? 'Sin categoría', value: row.cantidad })) ?? [] },
-  { title: 'Por prioridad', rows: summary?.byPriority.map((row) => ({ label: row.prioridad, value: row.cantidad })) ?? [] },
-];
+const categoriesResult = isAdmin ? await getCategories(auth.accessToken).catch(() => ({ status: 503, data: null })) : { status: 403, data: null };
+const techniciansResult = isAdmin ? await getTechnicians(auth.accessToken).catch(() => ({ status: 503, data: null })) : { status: 403, data: null };
+const result = isAdmin && generated && filters.desde && filters.hasta && tipo === 'incidencias' ? await getIncidenceReport(auth.accessToken, filters, page).catch(() => ({ status: 503, data: null })) : { status: 0, data: null };
+const currentResult = isAdmin && generated && tipo === 'vigentes' ? await getCurrentReport(auth.accessToken, currentFilters, page).catch(() => ({ status: 503, data: null })) : { status: 0, data: null };
+const report = result.status === 200 ? result.data : null;
+const currentReport = currentResult.status === 200 ? currentResult.data : null;
+const errorMessage = generated && !report && !currentReport ? 'No se pudo generar el reporte. Verifica el periodo y los filtros.' : '';
+const categories = categoriesResult.status === 200 && categoriesResult.data ? categoriesResult.data.categories : [];
+const technicians = techniciansResult.status === 200 && techniciansResult.data ? techniciansResult.data.technicians : [];
+const query = new URLSearchParams({ tipo: 'incidencias', generar: '1', ...filters });
+const exportQuery = new URLSearchParams({ tipo: 'incidencias', ...filters }).toString();
+const currentQuery = new URLSearchParams({ tipo: 'vigentes', generar: '1', corte: currentFilters.corte, area_id: currentFilters.area_id, tecnico_id: currentFilters.tecnico_id, prioridad: currentFilters.prioridad, estado: currentFilters.estado });
+const currentExportQuery = new URLSearchParams({ tipo: 'vigentes', corte: currentFilters.corte, area_id: currentFilters.area_id, tecnico_id: currentFilters.tecnico_id, prioridad: currentFilters.prioridad, estado: currentFilters.estado }).toString();
+const formatDate = (value: string) => new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium', timeZone: 'America/Lima' }).format(new Date(value));
 ---
 
 <Layout title="Reportes">
-  <AppShell title="Reportes" profile={auth.profile}>
-    {isAdmin ? <>
-      <div class="mb-8"><h2 class="text-2xl font-bold tracking-tight text-text">Reportes básicos</h2><p class="mt-2 text-text-muted">Conteos y tiempos calculados sobre los tickets del rango seleccionado. No representan un SLA.</p></div>
-      <form class="mb-6 grid gap-4 rounded-2xl bg-surface p-5 shadow-sm ring-1 ring-black/5 sm:grid-cols-4 dark:ring-white/10" method="GET">
-        <div class="grid gap-1.5"><label class="text-sm font-semibold text-text" for="desde">Desde</label><input class="min-h-11 rounded-lg border border-border bg-surface px-3 text-text focus-visible:outline-focus" id="desde" name="desde" type="date" value={desde} /></div>
-        <div class="grid gap-1.5"><label class="text-sm font-semibold text-text" for="hasta">Hasta</label><input class="min-h-11 rounded-lg border border-border bg-surface px-3 text-text focus-visible:outline-focus" id="hasta" name="hasta" type="date" value={hasta} /></div>
-        <div class="grid gap-1.5"><label class="text-sm font-semibold text-text" for="area_id">Área</label><select class="min-h-11 rounded-lg border border-border bg-surface px-3 text-text focus-visible:outline-focus" id="area_id" name="area_id"><option value="">Todas las áreas</option>{(areasResult.data ?? []).map((area) => <option value={area.id} selected={areaId === area.id}>{area.nombre}</option>)}</select></div>
-        <div class="flex items-end"><button class="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-on-primary hover:bg-primary-hover" type="submit">Aplicar</button></div>
-      </form>
-      {summary ? <>
-        <section class="grid gap-4 sm:grid-cols-2" aria-label="Promedios de atención y resolución">
-          <div class="rounded-2xl bg-surface p-5 shadow-sm ring-1 ring-black/5 dark:ring-white/10"><p class="text-sm text-text-muted">Primera atención</p><p class="mt-2 text-2xl font-bold text-text">{formatAverage(summary.averages.firstAttention.averageMinutes)}</p><p class="mt-1 text-sm text-text-muted">{summary.averages.firstAttention.cases} casos incluidos</p></div>
-          <div class="rounded-2xl bg-surface p-5 shadow-sm ring-1 ring-black/5 dark:ring-white/10"><p class="text-sm text-text-muted">Resolución vigente</p><p class="mt-2 text-2xl font-bold text-text">{formatAverage(summary.averages.resolution.averageMinutes)}</p><p class="mt-1 text-sm text-text-muted">{summary.averages.resolution.cases} casos incluidos</p></div>
-        </section>
-        <div class="mt-6 grid gap-6 xl:grid-cols-3">
-          {breakdowns.map(({ title, rows }) => <section class="rounded-2xl bg-surface p-5 shadow-sm ring-1 ring-black/5 dark:ring-white/10"><h3 class="text-lg font-bold text-text">{title}</h3>{rows.length > 0 ? <table class="mt-4 w-full text-left text-sm"><tbody>{rows.map((row) => <tr class="border-b border-border last:border-0"><th class="py-3 font-medium text-text-muted" scope="row">{row.label}</th><td class="py-3 text-right font-bold text-text">{row.value}</td></tr>)}</tbody></table> : <p class="mt-4 text-sm text-text-muted">Sin casos en el rango.</p>}</section>)}
-        </div>
-      </> : <section class="rounded-2xl bg-surface-muted p-10 text-center" role="alert"><h3 class="text-lg font-bold text-text">No se pudo cargar el reporte</h3><p class="mt-2 text-text-muted">Verifica la configuración o inténtalo nuevamente.</p></section>}
-    </> : <section class="max-w-xl rounded-2xl bg-surface p-7 shadow-sm ring-1 ring-black/5 dark:ring-white/10"><h2 class="text-2xl font-bold text-text">Acceso restringido</h2><p class="mt-3 text-text-muted">Solo ADMIN puede consultar reportes.</p></section>}
-  </AppShell>
+	<AppShell title="Reportes" profile={auth.profile}>
+		{isAdmin ? (tipo === 'vigentes' ? <>
+			<PageHeader title="Reportes ADMIN" description="Genera consultas específicas; el resultado se conserva al paginar y exportar." />
+			<nav class="mt-6 flex flex-wrap gap-1 border-b border-border" aria-label="Tipos de reporte">
+				<a class="border-b-2 border-transparent px-4 py-3 text-sm text-text-muted hover:text-primary" href="/dashboard/reportes?tipo=incidencias">Incidencias</a>
+				<span class="border-b-2 border-primary px-4 py-3 text-sm font-semibold text-primary" aria-current="page">Vigentes</span>
+				{['Resoluciones', 'Cancelaciones', 'Primera atención'].map((label) => <span class="cursor-not-allowed border-b-2 border-transparent px-4 py-3 text-sm text-text-muted" aria-disabled="true">{label} · Pendiente</span>)}
+			</nav>
+			<form class="mt-6 grid gap-4 rounded-panel border border-border bg-surface p-4 sm:grid-cols-2 lg:grid-cols-4" method="GET">
+				<input type="hidden" name="tipo" value="vigentes" /><input type="hidden" name="generar" value="1" /><input type="hidden" name="corte" value={currentFilters.corte} />
+				<div class="grid gap-1.5"><label class="text-sm font-semibold text-text" for="area_id">Área</label><select class="min-h-10 rounded-control border border-border bg-surface px-3 text-text" id="area_id" name="area_id"><option value="">Todas</option>{(areasResult.data ?? []).map((area) => <option value={area.id} selected={currentFilters.area_id === area.id}>{area.nombre}</option>)}</select></div>
+				<div class="grid gap-1.5"><label class="text-sm font-semibold text-text" for="tecnico_id">Técnico</label><select class="min-h-10 rounded-control border border-border bg-surface px-3 text-text" id="tecnico_id" name="tecnico_id"><option value="">Todos</option><option value="sin_asignar" selected={currentFilters.sin_asignar}>Sin asignar</option>{technicians.map((tech) => <option value={tech.id} selected={currentFilters.tecnico_id === tech.id}>{tech.nombre}</option>)}</select></div>
+				<div class="grid gap-1.5"><label class="text-sm font-semibold text-text" for="prioridad">Prioridad</label><select class="min-h-10 rounded-control border border-border bg-surface px-3 text-text" id="prioridad" name="prioridad"><option value="">Todas</option>{['alta','media','baja'].map((value) => <option value={value} selected={currentFilters.prioridad === value}>{value}</option>)}</select></div>
+				<div class="grid gap-1.5"><label class="text-sm font-semibold text-text" for="estado">Estado</label><select class="min-h-10 rounded-control border border-border bg-surface px-3 text-text" id="estado" name="estado"><option value="">Ambos</option><option value="ABIERTO" selected={currentFilters.estado === 'ABIERTO'}>Abierto</option><option value="EN_PROGRESO" selected={currentFilters.estado === 'EN_PROGRESO'}>En progreso</option></select></div>
+				<div class="sm:col-span-2 lg:col-span-4"><button class="inline-flex min-h-10 items-center rounded-control bg-primary px-4 py-2 text-sm font-semibold text-on-primary hover:bg-primary-hover" type="submit">Generar reporte</button><p class="mt-2 text-xs text-text-muted">Fecha de corte: {new Date(currentFilters.corte).toLocaleString('es-PE', { timeZone: 'America/Lima' })}. Solo ABIERTO y EN_PROGRESO.</p></div>
+			</form>
+			{!generated && <p class="mt-6 rounded-panel border border-border bg-surface p-6 text-sm text-text-muted">Selecciona los filtros opcionales y pulsa «Generar reporte» para consultar los tickets vigentes.</p>}
+			{errorMessage && <p class="mt-6 rounded-control border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/60 dark:text-red-200" role="alert">{errorMessage}</p>}
+			{currentReport && <div class="mt-6"><div class="mb-4 flex flex-wrap items-center justify-between gap-3"><div><h2 class="text-xl font-bold text-text">Tickets vigentes</h2><p class="text-sm text-text-muted">{currentReport.total} registros · corte {new Date(currentReport.cutoff).toLocaleString('es-PE', { timeZone: 'America/Lima' })}</p></div><div class="flex gap-2"><a class="inline-flex min-h-10 items-center rounded-control border border-border px-3 text-sm font-semibold text-text hover:bg-surface-muted" href={`/dashboard/reportes/export?format=xlsx&${currentExportQuery}`}>Excel</a><a class="inline-flex min-h-10 items-center rounded-control bg-primary px-3 text-sm font-semibold text-on-primary hover:bg-primary-hover" href={`/dashboard/reportes/export?format=pdf&${currentExportQuery}`}>PDF</a></div></div><TableFrame title="Detalle de vigentes" total={currentReport.total}><table class="data-table min-w-[900px]"><caption class="sr-only">Tickets vigentes</caption><thead><tr><th>Código</th><th>Título</th><th>Creación</th><th>Área</th><th>Prioridad</th><th>Estado</th><th>Técnico</th><th>Antigüedad (horas)</th></tr></thead><tbody>{currentReport.details.map((row) => <tr><td class="font-semibold text-primary"><a href={`/dashboard/tickets/${row.id}`}>{row.codigo}</a></td><td>{row.titulo}</td><td>{formatDate(row.created_at)}</td><td>{row.area ?? 'Sin área'}</td><td class="capitalize">{row.prioridad}</td><td>{row.estado.replaceAll('_',' ')}</td><td>{row.tecnico ?? 'Sin asignar'}</td><td class="tabular-nums">{row.age_hours}</td></tr>)}</tbody></table><TablePagination slot="pagination" page={currentReport.page} total={currentReport.total} pageSize={10} href="/dashboard/reportes" query={currentQuery.toString()} /></TableFrame><div class="mt-6"><TableFrame title="Vigentes por prioridad"><div class="grid gap-3 p-4">{currentReport.byPriority.map((row) => <div class="flex justify-between border-b border-border py-2 last:border-0"><span class="capitalize">{row.label}</span><strong>{row.count}</strong></div>)}</div></TableFrame></div></div>}
+		</> : <>
+			<form class="mt-6 grid gap-4 rounded-panel border border-border bg-surface p-4 sm:grid-cols-3 lg:grid-cols-5" method="GET">
+				<input type="hidden" name="tipo" value="incidencias" /><input type="hidden" name="generar" value="1" />
+				<div class="grid gap-1.5"><label class="text-sm font-semibold text-text" for="desde">Desde *</label><input required class="min-h-10 rounded-control border border-border bg-surface px-3 text-text focus-visible:outline-focus" id="desde" name="desde" type="date" value={filters.desde} /></div>
+				<div class="grid gap-1.5"><label class="text-sm font-semibold text-text" for="hasta">Hasta *</label><input required class="min-h-10 rounded-control border border-border bg-surface px-3 text-text focus-visible:outline-focus" id="hasta" name="hasta" type="date" value={filters.hasta} /></div>
+				<div class="flex items-end"><button class="inline-flex min-h-10 w-full items-center justify-center rounded-control bg-primary px-4 py-2 text-sm font-semibold text-on-primary hover:bg-primary-hover" type="submit">Generar reporte</button></div>
+<details class="sm:col-span-3 lg:col-span-5"><summary class="cursor-pointer text-sm font-semibold text-primary">Más filtros</summary><div class="mt-3 grid gap-4 border-t border-border pt-4 sm:grid-cols-3"><div class="grid gap-1.5"><label class="text-sm font-semibold text-text" for="area_id">Área</label><select class="min-h-10 rounded-control border border-border bg-surface px-3 text-text" id="area_id" name="area_id"><option value="">Todos</option>{(areasResult.data ?? []).map((area) => <option value={area.id} selected={filters.area_id === area.id}>{area.nombre}</option>)}</select></div><div class="grid gap-1.5"><label class="text-sm font-semibold text-text" for="estado">Estado actual</label><select class="min-h-10 rounded-control border border-border bg-surface px-3 text-text" id="estado" name="estado"><option value="">Todos</option>{['ABIERTO','EN_PROGRESO','RESUELTO','CERRADO','CANCELADO'].map((estado) => <option value={estado} selected={filters.estado === estado}>{estado.replaceAll('_',' ')}</option>)}</select></div><div class="grid gap-1.5"><label class="text-sm font-semibold text-text" for="categoria_id">Categoría</label><select class="min-h-10 rounded-control border border-border bg-surface px-3 text-text" id="categoria_id" name="categoria_id"><option value="">Todos</option>{categories.map((category) => <option value={category.id} selected={filters.categoria_id === category.id}>{category.nombre}</option>)}</select></div><div class="grid gap-1.5"><label class="text-sm font-semibold text-text" for="prioridad">Prioridad</label><select class="min-h-10 rounded-control border border-border bg-surface px-3 text-text" id="prioridad" name="prioridad"><option value="">Todos</option>{['alta','media','baja'].map((value) => <option value={value} selected={filters.prioridad === value}>{value}</option>)}</select></div></div></details>
+			</form>
+			{!generated && <p class="mt-6 rounded-panel border border-border bg-surface p-6 text-sm text-text-muted">Selecciona un periodo de creación y pulsa «Generar reporte» para consultar las incidencias.</p>}
+			{errorMessage && <p class="mt-6 rounded-control border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/60 dark:text-red-200" role="alert">{errorMessage}</p>}
+			{report && <div class="mt-6"><div class="mb-4 flex flex-wrap items-center justify-between gap-3"><div><h2 class="text-xl font-bold text-text">Incidencias del periodo</h2><p class="text-sm text-text-muted">{report.total} registros autorizados · America/Lima</p></div><div class="flex gap-2"><a class="inline-flex min-h-10 items-center rounded-control border border-border px-3 text-sm font-semibold text-text hover:bg-surface-muted" href={`/dashboard/reportes/export?format=xlsx&${exportQuery}`}>Excel</a><a class="inline-flex min-h-10 items-center rounded-control bg-primary px-3 text-sm font-semibold text-on-primary hover:bg-primary-hover" href={`/dashboard/reportes/export?format=pdf&${exportQuery}`}>PDF</a></div></div><TableFrame title="Detalle de incidencias" total={report.total}><table class="data-table min-w-[1050px]"><caption class="sr-only">Incidencias generadas en el periodo</caption><thead><tr><th>Código</th><th>Título</th><th>Creación</th><th>Solicitante</th><th>Área</th><th>Categoría</th><th>Prioridad</th><th>Estado actual</th><th>Técnico actual</th></tr></thead><tbody>{report.details.map((row) => <tr><td class="font-semibold text-primary"><a href={`/dashboard/tickets/${row.id}`}>{row.codigo}</a></td><td>{row.titulo}</td><td>{formatDate(row.created_at)}</td><td>{row.solicitante}</td><td>{row.area ?? 'Sin área'}</td><td>{row.categoria ?? 'Sin categoría'}</td><td class="capitalize">{row.prioridad}</td><td>{row.estado.replaceAll('_',' ')}</td><td>{row.tecnico ?? 'Sin asignar'}</td></tr>)}</tbody></table><TablePagination slot="pagination" page={report.page} total={report.total} pageSize={10} href="/dashboard/reportes" query={query.toString()} /></TableFrame></div>}
+		</>) : <SectionPanel title="Acceso restringido"><p class="px-4 py-6 text-sm text-text-muted">Solo ADMIN puede consultar reportes.</p></SectionPanel>}
+	</AppShell>
 </Layout>

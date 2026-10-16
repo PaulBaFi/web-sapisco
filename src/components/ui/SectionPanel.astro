@@ -1,0 +1,15 @@
+---
+interface Props {
+	title?: string;
+	description?: string;
+}
+
+const { title, description } = Astro.props;
+---
+
+<section class="border border-border bg-surface rounded-panel" aria-label={title}>
+	{(title || description || Astro.slots.has('header')) && <div class="border-b border-border px-4 py-3">
+		{Astro.slots.has('header') ? <slot name="header" /> : <><h3 class="font-semibold text-text">{title}</h3>{description && <p class="mt-1 text-sm text-text-muted">{description}</p>}</>}
+	</div>}
+	<div><slot /></div>
+</section>

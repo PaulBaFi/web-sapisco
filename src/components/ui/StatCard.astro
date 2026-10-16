@@ -1,0 +1,15 @@
+---
+interface Props {
+	label: string;
+	value: string | number;
+	description?: string;
+}
+
+const { label, value, description } = Astro.props;
+---
+
+<div class="border border-border bg-surface p-4 rounded-panel">
+	<p class="text-sm text-text-muted">{label}</p>
+	<p class="mt-1 text-2xl font-bold tabular-nums text-text">{value}</p>
+	{description && <p class="mt-1 text-sm text-text-muted">{description}</p>}
+</div>

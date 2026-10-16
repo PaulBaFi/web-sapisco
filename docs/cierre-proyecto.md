@@ -52,6 +52,18 @@ entorno ni dominios.
 - El estado Terraform sigue siendo local; no se ha configurado un backend
   remoto protegido.
 
+## Dashboard y reportes ADMIN
+
+Implementado: Inicio ADMIN automático del mes actual en America/Lima con cinco
+KPIs y tres gráficos; Reportes Incidencias y Vigentes con filtros, paginación
+server-side y exportaciones. Resoluciones, Cancelaciones y Primera atención
+continúan pendientes.
+
+Las migraciones nuevas de reportes fueron probadas en Recovery. El remoto tiene
+objetos RPC confirmados, pero no tiene historial de migraciones registrado; no
+se ejecutó `repair` ni `db push`. Debe compararse/aplicarse mediante un paso
+operativo separado.
+
 ## Monitoreo y respuesta ante fallos
 
 ### Implementado y comprobado
@@ -137,6 +149,17 @@ adicional según consumo. Los importes y límites pueden cambiar:
 | Auth/Storage | Cuatro identidades ficticias locales para FK; sin contraseñas/sesiones/archivos | Limitación documentada |
 | Producción | No se ejecutaron pruebas destructivas ni restauración remota | Pendiente operativo |
 
+| Funcionalidad | Evidencia que capturar | Qué demuestra | Limitación |
+| --- | --- | --- | --- |
+| Inicio ADMIN | Captura con mes, KPIs y tres gráficos | Datos mensuales y vigentes separados | Requiere sesión ADMIN real |
+| Incidencias | Dos filtros, tabla/paginación y XLSX/PDF | Parámetros y exportación coherentes | Revisión visual de archivos pendiente |
+| Vigentes | Fecha de corte, filtros, total y prioridad | Fotografía local del soporte | No congela datos futuros |
+| PDF/Excel | Archivos abiertos con varias páginas | Columnas, tipos y formato | Visor gráfico no disponible aquí |
+| Docker Reports | `ps`, health y logs tras reconstrucción | Imagen nueva y ruta registrada | No actualiza cloud por sí solo |
+| CI | Ejecución de GitHub Actions | Checks e imágenes en runner | Ejecución pendiente si no está visible |
+| Terraform | Import y plan sin cambios | Configuración importada | Estado local sin backend protegido |
+| Restauración | Conteos, FK, secuencia y RLS en Recovery | Restauración de negocio aislada | No recupera Auth/Storage |
+
 ## Guion de demostración: 5–7 minutos
 
 1. **0:00–0:45 — Contexto:** explicar web SSR, dos APIs, Supabase y los tres
@@ -145,8 +168,8 @@ adicional según consumo. Los importes y límites pueden cambiar:
    crear ticket, mostrar área inferida y consultar el detalle/historial.
 3. **2:15–3:15 — Soporte:** mostrar bandeja técnica, toma atómica, asignación,
    resolución y confirmación/reapertura según el rol.
-4. **3:15–4:00 — Reportes:** entrar como ADMIN, aplicar filtros y mostrar
-   métricas por estado, categoría y prioridad.
+4. **3:15–4:00 — Reportes:** entrar como ADMIN, generar Incidencias y Vigentes,
+   revisar filtros, paginación y exportaciones.
 5. **4:00–4:45 — Calidad:** mostrar `.github/workflows/ci.yml`, los checks y la
    construcción Docker; aclarar que CI no duplica el CD de Vercel.
 6. **4:45–5:30 — Infraestructura:** mostrar `terraform plan` sin cambios,

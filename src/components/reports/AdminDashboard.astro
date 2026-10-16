@@ -1,0 +1,170 @@
+---
+import type { AdminDashboard } from "@/lib/reports/api";
+import AdminDashboardCharts from "@/components/reports/AdminDashboardCharts";
+import StatCard from "@/components/ui/StatCard.astro";
+import TableFrame from "@/components/ui/TableFrame.astro";
+
+interface Props {
+  data: AdminDashboard;
+  desde: string;
+  hasta: string;
+  areaId: string;
+  areas: Array<{ id: string; nombre: string }>;
+}
+
+const { data, desde, hasta, areaId, areas } = Astro.props;
+const formatAge = (minutes: number | null) => {
+  if (minutes === null) return "Sin pendientes";
+  if (minutes < 60) return `${minutes} min`;
+  if (minutes < 1440) return `${Math.round(minutes / 60)} h`;
+  return `${Math.round(minutes / 1440)} días`;
+};
+---
+
+<form
+  class="my-6 grid gap-4 rounded-panel border border-border bg-surface p-4 sm:grid-cols-4"
+  method="GET"
+>
+  <div class="grid gap-1.5">
+    <label class="text-sm font-semibold text-text" for="desde"
+      >Actividad desde</label
+    ><input
+      class="min-h-10 rounded-control border border-border bg-surface px-3 text-text focus-visible:outline-focus"
+      id="desde"
+      name="desde"
+      type="date"
+      value={desde}
+    />
+  </div>
+  <div class="grid gap-1.5">
+    <label class="text-sm font-semibold text-text" for="hasta"
+      >Actividad hasta</label
+    ><input
+      class="min-h-10 rounded-control border border-border bg-surface px-3 text-text focus-visible:outline-focus"
+      id="hasta"
+      name="hasta"
+      type="date"
+      value={hasta}
+    />
+  </div>
+  <div class="grid gap-1.5">
+    <label class="text-sm font-semibold text-text" for="area_id">Área</label
+    ><select
+      class="min-h-10 rounded-control border border-border bg-surface px-3 text-text focus-visible:outline-focus"
+      id="area_id"
+      name="area_id"
+      ><option value="">Todas las áreas</option>{
+        areas.map((area) => (
+          <option value={area.id} selected={areaId === area.id}>
+            {area.nombre}
+          </option>
+        ))
+      }</select>
+  </div>
+  <div class="flex items-end">
+    <button
+      class="inline-flex min-h-10 w-full items-center justify-center rounded-control bg-primary px-4 py-2 text-sm font-semibold text-on-primary hover:bg-primary-hover"
+      type="submit">Aplicar filtros</button>
+  </div>
+</form>
+
+<section
+  class="grid gap-4 sm:grid-cols-2 lg:grid-cols-5"
+  aria-label="Indicadores gerenciales"
+>
+  <StatCard
+    label="Pendientes actuales"
+    value={data.kpis.pending}
+    description="Abiertos + en progreso"
+  />
+  <StatCard
+    label="Pendientes sin asignar"
+    value={data.kpis.unassigned}
+    description="Fotografía actual"
+  />
+  <StatCard
+    label="Pendiente más antiguo"
+    value={formatAge(data.kpis.oldestPending.ageMinutes)}
+    description="Desde su creación"
+  />
+  <StatCard
+    label="Primera atención"
+    value={data.kpis.firstAttention.averageMinutes === null
+      ? "Sin casos"
+      : `${data.kpis.firstAttention.averageMinutes} min`}
+    description={`${data.kpis.firstAttention.cases} casos incluidos`}
+  />
+  <StatCard
+    label="Resolución vigente"
+    value={data.kpis.resolution.averageMinutes === null
+      ? "Sin casos"
+      : `${data.kpis.resolution.averageMinutes} min`}
+    description={`${data.kpis.resolution.cases} casos incluidos`}
+  />
+</section>
+
+<AdminDashboardCharts
+  client:load
+  weekly={data.activity.createdResolvedByWeek}
+  technicians={data.pendingByTechnician}
+  areas={data.activity.byArea}
+  categories={data.activity.byCategory}
+/>
+
+<div class="mt-6">
+  <TableFrame
+    title="Tickets que requieren atención"
+    description="Prioridad alta primero; después sin asignar y mayor antigüedad. Se muestran hasta 25 casos actuales."
+  >
+    {
+      data.attentionQueue.length > 0 ? (
+        <table class="data-table min-w-[760px]">
+          <>
+            <caption class="sr-only">Tickets que requieren atención</caption>
+            <thead>
+              <tr>
+                <>
+                  <th scope="col">Código</th>
+                  <th scope="col">Título</th>
+                  <th scope="col">Prioridad</th>
+                  <th scope="col">Estado</th>
+                  <th scope="col">Área</th>
+                  <th scope="col">Responsable</th>
+                  <th scope="col">Creado</th>
+                </>
+              </tr>
+            </thead>
+            <tbody>
+              {data.attentionQueue.map((ticket) => (
+                <tr>
+                  <td class="font-semibold text-primary">
+                    <a href={`/dashboard/tickets/${ticket.id}`}>
+                      {ticket.codigo}
+                    </a>
+                  </td>
+                  <td class="font-medium text-text">{ticket.titulo}</td>
+                  <td class="capitalize text-text-muted">{ticket.prioridad}</td>
+                  <td class="text-text-muted">
+                    {ticket.estado.replaceAll("_", " ")}
+                  </td>
+                  <td class="text-text-muted">{ticket.area ?? "Sin área"}</td>
+                  <td class="text-text-muted">{ticket.technician}</td>
+                  <td class="text-text-muted">
+                    {new Intl.DateTimeFormat("es-PE", {
+                      dateStyle: "medium",
+                      timeZone: "America/Lima",
+                    }).format(new Date(ticket.createdAt))}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </>
+        </table>
+      ) : (
+        <p class="px-4 py-6 text-sm text-text-muted">
+          No hay tickets pendientes que requieran atención.
+        </p>
+      )
+    }
+  </TableFrame>
+</div>

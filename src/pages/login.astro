@@ -1,82 +1,213 @@
 ---
-import Button from '@/components/ui/Button.astro';
-import Layout from '@/layouts/Layout.astro';
-import { isSameOrigin } from '@/lib/security/origin';
-import { applyResponseHeaders, createSupabaseServerClient } from '@/lib/supabase/server';
+import Button from "@/components/ui/Button.astro";
+import Layout from "@/layouts/Layout.astro";
+import { isSameOrigin } from "@/lib/security/origin";
+import {
+  applyResponseHeaders,
+  createSupabaseServerClient,
+} from "@/lib/supabase/server";
+import { Eye, EyeOff } from "@lucide/astro";
 
-let errorMessage = Astro.url.searchParams.get('error') === 'configuration'
-	? 'La autenticación todavía no está configurada en este entorno.'
-	: '';
-let emailValue = '';
+let errorMessage =
+  Astro.url.searchParams.get("error") === "configuration"
+    ? "La autenticación todavía no está configurada en este entorno."
+    : "";
+let emailValue = "";
 
-if (Astro.request.method === 'POST') {
-	const formData = await Astro.request.formData();
-	emailValue = String(formData.get('email') ?? '').trim().toLowerCase();
-	const password = String(formData.get('password') ?? '');
-	const responseHeaders = new Headers();
+if (Astro.request.method === "POST") {
+  const formData = await Astro.request.formData();
+  emailValue = String(formData.get("email") ?? "")
+    .trim()
+    .toLowerCase();
+  const password = String(formData.get("password") ?? "");
+  const responseHeaders = new Headers();
 
-	if (!isSameOrigin(Astro.request)) {
-		Astro.response.status = 403;
-		errorMessage = 'No se pudo validar el origen de la solicitud.';
-	} else if (!/^\S+@\S+\.\S+$/.test(emailValue) || password.length < 1 || password.length > 256) {
-		Astro.response.status = 400;
-		errorMessage = 'Ingresa un correo y una contraseña válidos.';
-	} else {
-		try {
-			const supabase = createSupabaseServerClient(Astro.request, Astro.cookies, responseHeaders);
-			const { error } = await supabase.auth.signInWithPassword({ email: emailValue, password });
-			if (error) {
-				Astro.response.status = 401;
-				errorMessage = 'No se pudo iniciar sesión. Revisa tus datos e inténtalo nuevamente.';
-			} else {
-				applyResponseHeaders(Astro.response, responseHeaders);
-				return Astro.redirect('/dashboard', 303);
-			}
-		} catch {
-			Astro.response.status = 503;
-			errorMessage = 'El servicio de autenticación no está disponible en este momento.';
-		}
-	}
+  if (!isSameOrigin(Astro.request)) {
+    Astro.response.status = 403;
+    errorMessage = "No se pudo validar el origen de la solicitud.";
+  } else if (
+    !/^\S+@\S+\.\S+$/.test(emailValue) ||
+    password.length < 1 ||
+    password.length > 256
+  ) {
+    Astro.response.status = 400;
+    errorMessage = "Ingresa un correo y una contraseña válidos.";
+  } else {
+    try {
+      const supabase = createSupabaseServerClient(
+        Astro.request,
+        Astro.cookies,
+        responseHeaders,
+      );
+      const { error } = await supabase.auth.signInWithPassword({
+        email: emailValue,
+        password,
+      });
+      if (error) {
+        Astro.response.status = 401;
+        errorMessage =
+          "No se pudo iniciar sesión. Revisa tus datos e inténtalo nuevamente.";
+      } else {
+        applyResponseHeaders(Astro.response, responseHeaders);
+        return Astro.redirect("/dashboard", 303);
+      }
+    } catch {
+      Astro.response.status = 503;
+      errorMessage =
+        "El servicio de autenticación no está disponible en este momento.";
+    }
+  }
 }
 ---
 
 <Layout title="Acceso">
-	<main class="relative grid min-h-svh place-items-center overflow-hidden bg-[url('/images/sacos-pisco.png')] bg-cover bg-center px-4 py-8">
-		<div class="absolute inset-0 bg-amber-950/75" aria-hidden="true"></div>
-		<section class="relative w-full max-w-md rounded-2xl bg-surface p-7 shadow-2xl ring-1 ring-black/10 sm:p-9 dark:ring-white/10" aria-labelledby="login-title">
-			<a class="mx-auto mb-7 block w-55 rounded-xl bg-surface-muted p-2" href="/" aria-label="SACOS PISCO · Soporte TI">
-				<img class="h-auto w-full object-contain" src="/brand/logo.png" alt="Grupo Sapisco" width="220" height="88" />
-			</a>
-			<p class="mb-2 text-[0.6875rem] font-bold uppercase tracking-[0.12em] text-text-muted">SACOS PISCO · Soporte TI</p>
-			<h1 id="login-title" class="text-2xl font-bold tracking-tight text-text">Acceso al sistema</h1>
-			<p class="mt-2 text-sm text-text-muted">Ingresa con la cuenta proporcionada por administración.</p>
-			{errorMessage && <p class="mt-5 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/60 dark:text-red-200" role="alert">{errorMessage}</p>}
-			<form class="mt-7 grid gap-5" method="POST">
-				<div class="grid gap-1.5">
-					<label class="text-sm font-semibold text-text" for="email">Correo electrónico</label>
-					<input class="min-h-11 w-full rounded-lg border border-border bg-surface px-3 text-text shadow-sm focus-visible:outline-focus" id="email" name="email" type="email" autocomplete="username" value={emailValue} required />
-				</div>
-				<div class="grid gap-1.5">
-					<label class="text-sm font-semibold text-text" for="password">Contraseña</label>
-					<div class="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
-						<input class="min-h-11 w-full rounded-lg border border-border bg-surface px-3 text-text shadow-sm focus-visible:outline-focus" id="password" name="password" type="password" autocomplete="current-password" minlength="1" required />
-						<button class="inline-flex min-h-11 items-center justify-center rounded-lg border border-border bg-surface px-3 text-sm font-semibold text-text hover:bg-surface-muted" type="button" id="toggle-password" aria-controls="password" aria-pressed="false">Mostrar</button>
-					</div>
-				</div>
-				<Button type="submit" class="w-full">Ingresar</Button>
-			</form>
-		</section>
-	</main>
+  <main class="grid min-h-svh bg-surface lg:grid-cols-[42%_58%]">
+    <section
+      class="flex items-center justify-center px-6 py-12 sm:px-12 lg:px-10 xl:px-20"
+      aria-labelledby="login-title"
+    >
+      <div class="w-full max-w-md">
+        <a
+          class="mb-12 inline-block rounded-sm focus-visible:outline-focus"
+          href="/"
+          aria-label="SACOS PISCO · Soporte TI"
+        >
+          <img
+            class="h-auto w-60 object-contain"
+            src="/brand/logo.png"
+            alt="Grupo Sapisco"
+            width="240"
+            height="96"
+          />
+        </a>
 
-	<script>
-		const passwordInput = document.querySelector('#password') as HTMLInputElement;
-		const passwordToggle = document.querySelector('#toggle-password') as HTMLButtonElement;
-		passwordToggle?.addEventListener('click', () => {
-			if (!passwordInput) return;
-			const visible = passwordInput.type === 'text';
-			passwordInput.type = visible ? 'password' : 'text';
-			passwordToggle.textContent = visible ? 'Mostrar' : 'Ocultar';
-			passwordToggle.setAttribute('aria-pressed', String(!visible));
-		});
-	</script>
+        <p
+          class="mb-2 text-xs font-bold uppercase tracking-[0.12em] text-primary"
+        >
+          SACOS PISCO · Soporte TI
+        </p>
+
+        <h1
+          id="login-title"
+          class="text-3xl font-semibold tracking-tight text-text"
+        >
+          Acceso al sistema
+        </h1>
+
+        <p class="mt-2 text-sm leading-relaxed text-text-muted">
+          Ingresa con la cuenta proporcionada por administración.
+        </p>
+
+        <div class="my-8 h-px bg-border" aria-hidden="true"></div>
+
+        {
+          errorMessage && (
+            <p
+              class="mb-6 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/60 dark:text-red-200"
+              role="alert"
+            >
+              {errorMessage}
+            </p>
+          )
+        }
+
+        <form class="grid gap-6" method="POST">
+          <div class="grid gap-2">
+            <label class="text-sm font-medium text-text-muted" for="email">
+              Correo electrónico
+            </label>
+
+            <input
+              class="min-h-11 w-full rounded border border-border bg-surface px-4 text-sm text-text placeholder:text-text-muted/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+              id="email"
+              name="email"
+              type="email"
+              autocomplete="username"
+              placeholder="example@gmail.com"
+              value={emailValue}
+              required
+            />
+          </div>
+
+          <div class="grid gap-2">
+            <label class="text-sm font-medium text-text-muted" for="password">
+              Contraseña
+            </label>
+
+            <div class="relative">
+              <input
+                class="min-h-11 w-full rounded border border-border bg-surface pr-12 pl-4 text-sm text-text placeholder:text-text-muted/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                id="password"
+                name="password"
+                type="password"
+                autocomplete="current-password"
+                placeholder="••••••••"
+                minlength="1"
+                required
+              />
+
+              <button
+                class="absolute inset-y-0 right-0 inline-flex w-11 items-center justify-center rounded-control text-text-muted transition-colors hover:bg-surface-muted hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                type="button"
+                id="toggle-password"
+                aria-label="Mostrar contraseña"
+                aria-controls="password"
+                aria-pressed="false"
+              >
+                <span data-icon-show>
+                  <Eye size={20} aria-hidden="true" />
+                </span>
+                <span data-icon-hide hidden>
+                  <EyeOff size={20} aria-hidden="true" />
+                </span>
+              </button>
+            </div>
+          </div>
+
+          <Button
+            type="submit"
+            variant="primary"
+            class="mt-2 w-fit focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+          >
+            Ingresar
+          </Button>
+        </form>
+      </div>
+    </section>
+
+    <aside class="relative hidden overflow-hidden lg:block" aria-hidden="true">
+      <img
+        class="absolute inset-0 h-full w-full object-cover object-center"
+        src="/images/sacos-pisco.png"
+        alt="Foto de SACOS PISCO SAC"
+      />
+      <div class="absolute inset-0 bg-primary-hover/40"></div>
+    </aside>
+  </main>
+
+  <script>
+    const passwordInput = document.querySelector<HTMLInputElement>("#password");
+    const passwordToggle =
+      document.querySelector<HTMLButtonElement>("#toggle-password");
+    const showIcon =
+      passwordToggle?.querySelector<HTMLElement>("[data-icon-show]");
+    const hideIcon =
+      passwordToggle?.querySelector<HTMLElement>("[data-icon-hide]");
+
+    passwordToggle?.addEventListener("click", () => {
+      if (!passwordInput) return;
+
+      const visible = passwordInput.type === "password";
+
+      passwordInput.type = visible ? "text" : "password";
+      passwordToggle.setAttribute("aria-pressed", String(visible));
+      passwordToggle.setAttribute(
+        "aria-label",
+        visible ? "Ocultar contraseña" : "Mostrar contraseña",
+      );
+
+      if (showIcon) showIcon.hidden = visible;
+      if (hideIcon) hideIcon.hidden = !visible;
+    });
+  </script>
 </Layout>

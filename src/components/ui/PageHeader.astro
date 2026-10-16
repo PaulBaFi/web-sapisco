@@ -1,0 +1,16 @@
+---
+interface Props {
+	title: string;
+	description?: string;
+}
+
+const { title, description } = Astro.props;
+---
+
+<div class="flex flex-col gap-3 border-b border-border pb-5 sm:flex-row sm:items-end sm:justify-between">
+	<div>
+		<h2 class="text-2xl font-bold tracking-tight text-text">{title}</h2>
+		{description && <p class="mt-1 text-sm text-text-muted">{description}</p>}
+	</div>
+	{Astro.slots.has('actions') && <div class="shrink-0"><slot name="actions" /></div>}
+</div>

@@ -1,0 +1,86 @@
+---
+interface Props {
+  page: number;
+  total: number;
+  pageSize: number;
+  href: string;
+  query?: string;
+  label?: string;
+}
+
+const {
+  page,
+  total,
+  pageSize,
+  href,
+  query = "",
+  label = "registros",
+} = Astro.props;
+const totalPages = Math.max(1, Math.ceil(total / pageSize));
+const start = total === 0 ? 0 : (page - 1) * pageSize + 1;
+const end = Math.min(page * pageSize, total);
+const buildHref = (value: number) =>
+  `${href}?${query ? `${query}&` : ""}page=${value}`;
+const pages: Array<number | "ellipsis"> = [];
+for (let value = 1; value <= totalPages; value++) {
+  if (
+    totalPages <= 7 ||
+    value === 1 ||
+    value === totalPages ||
+    Math.abs(value - page) <= 1
+  )
+    pages.push(value);
+  else if (pages.at(-1) !== "ellipsis") pages.push("ellipsis");
+}
+---
+
+{
+  total > 0 && (
+    <nav
+      class="flex flex-wrap items-center justify-between gap-3 text-sm text-text-muted"
+      aria-label="Paginación"
+    >
+      <span>
+        Mostrando {start}–{end} de {total} {label}
+      </span>
+      <div class="flex flex-wrap items-center gap-1" role="list">
+        {page > 1 ? (
+          <a class="table-page-button" href={buildHref(page - 1)}>
+            Anterior
+          </a>
+        ) : (
+          <span class="table-page-button" aria-disabled="true">
+            Anterior
+          </span>
+        )}
+        {pages.map((value) =>
+          value === "ellipsis" ? (
+            <span class="px-2" aria-hidden="true">
+              …
+            </span>
+          ) : value === page ? (
+            <span
+              class="table-page-button table-page-current"
+              aria-current="page"
+            >
+              {value}
+            </span>
+          ) : (
+            <a class="table-page-button" href={buildHref(value)}>
+              {value}
+            </a>
+          ),
+        )}
+        {page < totalPages ? (
+          <a class="table-page-button" href={buildHref(page + 1)}>
+            Siguiente
+          </a>
+        ) : (
+          <span class="table-page-button" aria-disabled="true">
+            Siguiente
+          </span>
+        )}
+      </div>
+    </nav>
+  )
+}

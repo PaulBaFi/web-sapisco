@@ -1,26 +1,40 @@
+---
+interface Props {
+  class?: string;
+}
+
+const { class: className = "" } = Astro.props;
+---
+
 <div class="flex items-center gap-2 text-sm text-text-muted">
-	<label for="theme-selector" class="sr-only">Tema</label>
-	<select id="theme-selector" name="theme" autocomplete="off" class="min-h-10 rounded-lg border border-border bg-surface px-2.5 text-sm text-text shadow-sm focus-visible:outline-focus">
-		<option value="system">Sistema</option>
-		<option value="light">Claro</option>
-		<option value="dark">Oscuro</option>
-	</select>
+  <label for="theme-selector" class="sr-only">Tema</label>
+  <select
+    id="theme-selector"
+    name="theme"
+    autocomplete="off"
+    class={`min-h-8 rounded-md border border-border bg-surface px-2.5 text-sm text-text focus-visible:outline-focus ${className}`}
+  >
+    <option value="system" class="text-text-muted!">Sistema</option>
+    <option value="light" class="text-text-muted!">Claro</option>
+    <option value="dark" class="text-text-muted!">Oscuro</option>
+  </select>
 </div>
 
 <script>
-	const select = document.querySelector<HTMLSelectElement>('#theme-selector');
-	const storedTheme = localStorage.getItem('sapisco-theme') ?? 'system';
+  const select = document.querySelector<HTMLSelectElement>("#theme-selector");
+  const storedTheme = localStorage.getItem("sapisco-theme") ?? "system";
 
-	function applyTheme(theme: string) {
-		if (theme === 'system') document.documentElement.removeAttribute('data-theme');
-		else document.documentElement.dataset.theme = theme;
-		if (select) select.value = theme;
-	}
+  function applyTheme(theme: string) {
+    if (theme === "system")
+      document.documentElement.removeAttribute("data-theme");
+    else document.documentElement.dataset.theme = theme;
+    if (select) select.value = theme;
+  }
 
-	applyTheme(storedTheme);
-	select?.addEventListener('change', () => {
-		const theme = select.value;
-		localStorage.setItem('sapisco-theme', theme);
-		applyTheme(theme);
-	});
+  applyTheme(storedTheme);
+  select?.addEventListener("change", () => {
+    const theme = select.value;
+    localStorage.setItem("sapisco-theme", theme);
+    applyTheme(theme);
+  });
 </script>

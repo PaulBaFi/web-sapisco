@@ -1,0 +1,27 @@
+---
+interface Props {
+  title?: string;
+  description?: string;
+  total?: number;
+}
+
+const { title, description, total } = Astro.props;
+---
+
+<section class="table-frame" aria-label={title}>
+	{(title || description || total !== undefined || Astro.slots.has('toolbar')) && <div class="table-toolbar">
+		<div>
+			{title && <h3 class="font-semibold text-text">{title}</h3>}
+			{description && <p class="mt-1 text-sm text-text-muted">{description}</p>}
+		</div>
+		{Astro.slots.has('toolbar') ? <slot name="toolbar" /> : total !== undefined && <span class="text-sm text-text-muted">{total} registros</span>}
+	</div>}
+	<div class="table-scroll"><slot /></div>
+  {
+    Astro.slots.has("pagination") && (
+      <div class="table-pagination">
+        <slot name="pagination" />
+      </div>
+    )
+  }
+</section>

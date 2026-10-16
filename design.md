@@ -1,128 +1,201 @@
-# design.md — Diseño del sistema de incidencias
+# SAPISCO — Especificación de diseño
 
-## Dirección visual
+## 1. Dirección visual y alcance
 
-Producto interno de soporte TI para SACOS PISCO S.A.C. Interfaz profesional, formal, sobria y rápida de entender. Idioma español. La marca proporcionada dice «GRUPO sapisco» y combina naranja y gris; conservar el logo original y usar «SACOS PISCO · Soporte TI» en el producto. No redibujar el logo ni inventar una nueva identidad.
+La referencia principal es la captura de GRUPO SAPISCO: barra superior negra, encabezado blanco con logo y navegación horizontal, botón naranja «Crear ticket», fondo gris claro y pie discreto. Esta dirección reemplaza las reglas anteriores inspiradas en Postman y cualquier instrucción que exija sidebar en escritorio.
 
-Estética: superficies neutras, bordes discretos, tipografía limpia, jerarquía clara y naranja como acento. Evitar degradados intensos, fondos decorativos, glassmorphism, emojis, tarjetas excesivas y animaciones continuas. Priorizar la lectura de tickets y sus acciones.
+El cambio debe ser estructural: eliminar el sidebar y su espacio reservado, reorganizar la navegación en el encabezado y ampliar el contenido. Cambiar únicamente colores o radios no cumple el objetivo.
 
-## Logo
+La captura define la envolvente visual. Su centro vacío con el nombre de la empresa NO sustituye el dashboard funcional ya implementado. Mantener Inicio, Mi perfil, datos reales, totales completos, acciones y permisos por rol.
 
-Ubicación propuesta: `apps/web/public/brand/logo.png`. Mantener proporción y transparencia originales; `object-fit: contain`; nunca estirar, recolorear o aplicar filtros que cambien la marca. El archivo recibido tiene margen interno amplio: comprobar su área visible antes de definir tamaños. Si necesita recorte, conservar el original y producir una copia derivada solo para eliminar espacio vacío.
-En superficies donde el gris no sea legible, usar un contenedor claro discreto, tanto en claro como en oscuro. Alt «Grupo Sapisco»; si hay texto equivalente adyacente, usar alt vacío para evitar repetición. Encabezado de login: ancho visible 180–220 px; sidebar: 140–160 px como objetivo, ajustado al margen interno.
+## 2. Estructura general
 
-## Tokens de color
+Orden vertical: barra de utilidades → encabezado de navegación → contenido principal → pie de página.
 
-Colores propuestos inspirados en el logo; no son valores corporativos oficiales. Implementar como variables CSS semánticas y conectarlas con Tailwind. Verificar contraste de las combinaciones reales; no asumir que todos los cruces cumplen WCAG.
+- Aplicación con altura mínima de pantalla y layout flex vertical.
+- Sin sidebar persistente, rail lateral ni márgenes reservados para ellos.
+- Encabezados y pie de ancho completo; interior alineado al mismo contenedor que el contenido.
+- Contenedor de ancho máximo 1280 px, centrado; padding lateral de 32 px en escritorio, 24 px en tablet y 16 px en móvil.
+- Contenido principal flexible, con padding vertical de 28–32 px.
+- Pie al final del documento o al fondo de la ventana cuando haya poco contenido; nunca superpuesto.
+- No usar posicionamiento fijo o absoluto para centrar el contenido o situar el pie.
 
-| Token         | Claro   | Oscuro  |
-| ------------- | ------- | ------- |
-| background    | #F8FAFC | #0F172A |
-| surface       | #FFFFFF | #172033 |
-| surface-muted | #F1F5F9 | #1E293B |
-| text          | #0F172A | #F8FAFC |
-| text-muted    | #475569 | #CBD5E1 |
-| border        | #CBD5E1 | #475569 |
-| primary       | #C2410C | #FB923C |
-| primary-hover | #9A3412 | #FDBA74 |
-| on-primary    | #FFFFFF | #0F172A |
-| focus         | #9A3412 | #FDBA74 |
+## 3. Barra superior negra
 
-El naranja del logo se reserva para identidad; las acciones usan el token primary para favorecer legibilidad. Tokens de error, éxito, advertencia e información se definen con texto/fondo específicos para cada tema. Un estado siempre incluye texto; no depender únicamente de color.
+- Altura aproximada de 32 px en escritorio, fondo #202020 y texto #E5E7EB.
+- Utilidades alineadas a la derecha dentro del contenedor.
+- «Mi cuenta» con icono de usuario abre `/dashboard/perfil`. Es funcional y accesible mediante teclado.
+- Conservar el control de tema existente y el cierre de sesión; pueden agruparse en un menú de cuenta accesible si ya existe un patrón apropiado.
+- No añadir «Sistema» como enlace decorativo: incluirlo solo si hay un destino o acción existente que lo justifique.
+- Los menús deben tener foco visible, estado expandido y cierre con Escape. No crear controles sin función.
 
-Tema: claro, oscuro y sistema. Por defecto seguir el sistema; persistir la elección explícita en localStorage. Aplicar tema antes del primer pintado de forma compatible con CSP para evitar destellos. Configurar `color-scheme`. El selector debe ser accesible y mostrar la opción actual. Verificar componentes, menús, gráficos y formularios en ambos temas.
+## 4. Encabezado principal
 
-## Tipografía, espacio y forma
+- Fondo blanco en tema claro, altura mínima de 64 px y borde inferior fino #E2E4E7.
+- Composición en una fila: logo a la izquierda, navegación al centro y acción principal a la derecha.
+- Reutilizar el archivo de logo existente; ancho aproximado 140–160 px, altura máxima 40 px, proporción intacta y sin redibujarlo con texto.
+- Logo enlazado al Inicio autenticado.
+- Navegación horizontal con separación de 20–24 px, texto de 14 px y peso 500.
+- Página activa: texto naranja oscuro y subrayado inferior de 2 px. Usar `aria-current="page"`.
+- Hover discreto, sin convertir cada enlace en una tarjeta o botón grande.
+- «Crear ticket»: icono Plus de 18 px, altura 40 px, padding horizontal 16 px y radio 8 px. Reutilizar la ruta y autorización actuales.
+- La cabecera no debe ocultar contenido ni generar scroll horizontal en la página.
 
-- Fuente: Inter si está disponible localmente; fallback system-ui, sans-serif. No depender de una descarga externa para mostrar contenido.
-- Texto base 16 px; texto secundario 14 px; títulos de página 24–30 px; encabezados de sección 18–20 px. Evitar texto operativo menor de 12 px.
-- Interlineado 1.5 en cuerpo. Títulos con peso 600–700. Usar tabular-nums para métricas y códigos.
-- Espaciado basado en 4 px: 4, 8, 12, 16, 24, 32 y 48. Padding de página 16 px móvil, 24 px tablet y 32 px escritorio.
-- Radios: 8 px controles, 12 px paneles, píldora para badges. Sombras suaves en menús y diálogos; paneles principalmente con borde.
-- Iconos Lucide de una sola familia, 18–20 px habituales. Los iconos decorativos se ocultan a tecnologías de asistencia.
+## 5. Navegación según módulos reales
 
-## Layout y responsive
+Inspeccionar las rutas y condiciones actuales antes de construir el menú. Reutilizar sus nombres y destinos. No inventar rutas, módulos o permisos a partir de la captura.
 
-Desktop desde 1024 px: sidebar 240 px, encabezado 64 px y contenido fluido con máximo aproximado de 1440 px. Sidebar contiene logo, navegación y usuario. Encabezado contiene título contextual, selector de tema y acciones pertinentes.
-Tablet 768–1023 px: navegación en drawer cuando no haya espacio. Móvil menor de 768 px: una columna, encabezado compacto, navegación con botón y drawer; acciones apiladas cuando sea necesario. Sin scroll horizontal de página a 320 px.
-Drawer móvil: cerrar con Escape, foco contenido mientras esté abierto y retorno al botón al cerrar. No depender de hover.
-Listados: tabla en escritorio; en móvil tarjetas compactas con código, título, estado, prioridad y responsable. Si una tabla necesita scroll horizontal, limitarlo a su contenedor y ofrecer un nombre accesible. Filtros se reordenan sin perder sus valores.
-Comprobar 320, 375, 768, 1024 y 1440 px, además de zoom 200 %. Usar contenido largo y nombres extensos en las comprobaciones.
+- Inicio: visible para los roles autorizados actuales.
+- Mis tickets: conservar acceso a solicitudes propias.
+- Soporte: conservar solo para los roles que ya tienen acceso.
+- Administración y Reportes: conservar las restricciones actuales.
+- Mi perfil: accesible desde «Mi cuenta» para cada usuario autenticado.
+- No añadir Chat IRL, Técnicos ni Control de usuarios por aparecer en la referencia si esos módulos no existen.
+- Cuando Administración tenga varias páginas existentes, agruparlas en un desplegable accesible, sin crear páginas nuevas.
+- Mantener contexto activo en rutas hijas, evitando marcar simultáneamente Inicio y otro módulo.
 
-## Pantallas iniciales
+## 6. Paleta y tipografía
 
-1. Login: logo, título «Acceso al sistema», campos etiquetados, mostrar/ocultar contraseña, botón «Ingresar» y errores claros. Sin registro público.
-2. Inicio: cuatro métricas relevantes al rol, resumen de pendientes y acceso a tickets. Evitar gráficos decorativos.
-3. Mis tickets: búsqueda, filtros, lista y botón «Nuevo ticket».
-4. Nuevo ticket: título, categoría, prioridad y descripción; área inferida del perfil; ayuda breve y acciones «Registrar ticket»/«Cancelar».
-5. Detalle: código y título, badges, datos del solicitante y técnico, descripción, acciones permitidas e historial cronológico. Resolución y cancelación visibles cuando existan.
-6. Bandeja de soporte: sin asignar y asignados; acción «Tomar ticket» con feedback y conflicto claro si otro técnico lo tomó.
-7. Reportes: filtros, métricas con unidades y cantidad de casos, desglose por categoría/prioridad y equivalente textual/tabular de gráficos.
-8. Administración: usuarios y catálogos sencillos; activación/desactivación y cambios de rol protegidos.
+Estos valores son especificaciones de implementación inspiradas en la captura, no una extracción exacta de sus colores.
 
-Visibilidad por rol en navegación y acciones. El servidor siempre verifica permisos aunque la UI oculte botones.
+| Token                          | Claro   | Oscuro  |
+| ------------------------------ | ------- | ------- |
+| Fondo de aplicación            | #F1F2F3 | #151719 |
+| Superficie principal           | #FFFFFF | #202326 |
+| Superficie secundaria          | #F7F8F9 | #272B2F |
+| Barra superior                 | #202020 | #101112 |
+| Texto principal                | #252525 | #F3F4F6 |
+| Texto secundario               | #626970 | #B4BBC3 |
+| Bordes                         | #E2E4E7 | #383E44 |
+| Naranja de marca               | #FF8500 | #FF981F |
+| Acción sólida con texto blanco | #B84D00 | #B84D00 |
+| Enlace/acento legible          | #A74400 | #FFAD5C |
 
-## Componentes reutilizables
+- Usar naranja brillante en acentos y elementos decorativos. Para botones de texto pequeño blanco, usar el tono oscuro y comprobar contraste.
+- Mantener colores semánticos de estado con texto e icono; no transmitir significado solo con color.
+- Reutilizar la fuente sans-serif instalada o la pila del sistema; no descargar fuentes ni instalar dependencias.
+- Texto base 14–16 px, interlineado 1.5; títulos de página 24–28 px y peso 600–700.
+- Evitar mayúsculas en todos los textos. Mantener mayúsculas solo en marca y etiquetas breves cuando corresponda.
 
-| Grupo    | Componentes previstos                                                                                                         |
-| -------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| Layout   | AppShell, Sidebar, Header, MobileNavigation, PageHeading                                                                      |
-| UI       | Button, IconButton, Input, Textarea, Select, FormField, Badge, Alert, EmptyState, Skeleton, Dialog, Pagination, ThemeSelector |
-| Tickets  | TicketForm, TicketTable, TicketCard, TicketFilters, TicketStatusBadge, TicketPriorityBadge, TicketActions, TicketHistory      |
-| Reportes | MetricCard, ReportFilters, CategorySummary                                                                                    |
+## 7. Contenido y superficies
 
-Crear un componente cuando tenga una responsabilidad clara o reutilización real. Mantener la lógica de negocio fuera de UI genérica. Componentes Astro por defecto; React para estados interactivos complejos. Preferir controles HTML nativos y patrones accesibles comprobados antes de implementar widgets personalizados.
+- Cada página comienza con título y descripción breve; acciones alineadas a la derecha cuando haya espacio.
+- Espaciado basado en múltiplos de 4 px; separación entre secciones de 24 px.
+- Paneles blancos con borde de 1 px y radio de 8 px; sombra ausente o casi imperceptible.
+- Evitar tarjetas anidadas, sombras grandes, gradientes y bloques decorativos que resten espacio a los datos.
+- Tablas, formularios y listas mantienen controles, filtros, paginación y acciones existentes.
+- No convertir todo el contenido en una gran tarjeta flotante con margen excesivo.
+- Las tablas extensas pueden desplazarse horizontalmente dentro de su contenedor. La página completa no debe desbordarse.
 
-Button: variantes primary/secondary/ghost/danger y estados loading/disabled. Input: ayuda, error y etiqueta asociados. Dialog: nombre accesible, gestión de foco y cierre con Escape. Pagination: página actual y botones con nombres claros. Badges especializados contienen etiquetas de dominio; Badge genérico solo apariencia.
+### Sistema compartido de tablas
 
-## Estados y comportamiento
+- Las tablas usan `src/components/ui/TableFrame.astro` para contenedor, título,
+  barra de herramientas, total y slot de contenido.
+- `src/components/ui/TablePagination.astro` centraliza el resumen «Mostrando
+  … de …», botones Anterior/Siguiente, páginas numeradas, elipsis y
+  `aria-current`.
+- `src/styles/global.css` centraliza las clases `table-frame`, `table-toolbar`,
+  `table-scroll`, `data-table`, `table-pagination` y `table-page-button`.
+- Las tablas conservan columnas, filtros, acciones y datos actuales; no se
+  añaden búsquedas u ordenación si la página no las tenía.
 
-- Carga: skeleton para paneles/listas; botones con progreso textual, impedir doble envío sin perder valores.
-- Vacío: explicar qué falta y ofrecer una acción cuando sea pertinente.
-- Error: mensaje en español y reintento cuando tenga sentido; no mostrar stack traces.
-- Éxito: feedback breve mediante status accesible, sin modal para cada operación.
-- Confirmar cancelaciones, cambios de rol y acciones difíciles de revertir con contexto específico.
-- Búsqueda/filtros preservados al volver del detalle. Formularios conservan datos ante fallos recuperables.
-- Fecha visible en formato peruano y zona America/Lima. Evitar métricas ambiguas como «Tiempo: 5».
+### Dashboard gerencial ADMIN
 
-Estados visuales: abierto/información; en progreso/advertencia; resuelto/éxito; cerrado/neutro; cancelado/error. Incluir nombre escrito. Prioridad alta distinguible del estado cancelado por etiqueta e icono.
+- Los gráficos del dashboard ADMIN se presentan en
+  `src/components/reports/AdminDashboardCharts.tsx` con Recharts; solo este
+  dashboard hidrata componentes React.
+- La fuente de datos sigue siendo el agregado autorizado de
+  `getAdminDashboard`; no se pasan tokens al cliente.
+- Los gráficos deben mantener leyendas, tooltips, unidades y una alternativa
+  textual accesible. Los dashboards TECNICO y SOLICITANTE no se alteran.
 
-## Accesibilidad objetivo: WCAG 2.2 AA
+## 8. Inicio funcional según rol
 
-- HTML semántico, landmarks, un h1 por página y títulos jerárquicos. Enlace «Saltar al contenido».
-- Contraste mínimo 4.5:1 para texto normal y 3:1 para texto grande y elementos de interfaz necesarios.
-- Todo operable con teclado, foco visible de 2–3 px y nunca oculto por encabezados o overlays. Orden de foco natural.
-- Objetivo práctico de controles táctiles: 44 × 44 px; cumplir mínimo AA y separación cuando haya controles compactos.
-- Labels persistentes; no usar placeholder como etiqueta. Marcar errores con aria-invalid y asociarlos mediante aria-describedby; enfocar resumen de errores cuando corresponda.
-- Feedback con aria-live apropiado; icon buttons con nombre accesible. No añadir ARIA redundante o incorrecto.
-- Respetar prefers-reduced-motion. Transiciones cortas 120–180 ms, sin animación necesaria para comprender acciones.
-- Revisar con teclado y herramienta automatizada; ninguna herramienta por sí sola acredita conformidad completa.
+Conservar la implementación actual y adaptar únicamente su presentación. No mostrar una pantalla vacía con «GRUPO SAPISCO» en el centro.
 
-## Criterios para considerar terminada una pantalla
+### ADMIN
 
-Funciona en claro/oscuro y móvil/escritorio; tiene estados de carga/vacío/error; se usa con teclado; contenido realista no desborda; permisos y errores concuerdan con el backend; reutiliza tokens y componentes; no expone detalles técnicos innecesarios. Revisar visualmente y corregir antes de avanzar.
+- Resumen real obtenido del servicio de reportes existente.
+- Indicadores disponibles en una franja compacta: hasta cuatro columnas en escritorio, dos en tablet y una en móvil.
+- Tickets recientes en una sección amplia con enlace al listado autorizado.
+- Mostrar unidades y contexto de las métricas existentes. No inventar SLA, tendencias, porcentajes ni gráficos sin datos.
 
-## Primera implementación visual
+### TECNICO
 
-Crear solo tokens, tema, logo, layout base y una página de ejemplo con encabezado, formulario y lista ficticia claramente identificada. Validar el lenguaje visual antes de replicarlo a todo el sistema. Los datos ficticios no deben mezclarse silenciosamente con los del entorno conectado.
+- Totales completos de pendientes sin asignar y tickets asignados al usuario actual.
+- Listas recientes en dos columnas cuando haya espacio; apiladas en móvil.
+- Acceso a la bandeja de soporte y al detalle de cada ticket según las reglas existentes.
 
-## Decisiones visuales finales de la etapa inicial
+### SOLICITANTE
 
-- Tailwind CSS es la capa principal para layout, espaciado, tipografía,
-  controles, tablas, responsive y estados visuales. Las vistas no crean CSS
-  por página ni clases semánticas duplicadas para componentes.
-- `src/styles/global.css` conserva exclusivamente los tokens semánticos
-  claro/oscuro, `color-scheme`, reset tipográfico, foco global y
-  `prefers-reduced-motion`; esos tokens se exponen a Tailwind mediante
-  `@theme inline`.
-- La navegación usa una sidebar sobria de 240 px en escritorio, con logo,
-  identidad del usuario y únicamente rutas existentes. En móvil se convierte
-  en un bloque vertical accesible, sin depender de hover.
-- El contenido usa superficies puntuales con sombra muy suave o fondo
-  diferenciado; se evita envolver cada elemento en una tarjeta. Las tablas
-  mantienen una superficie continua y en móvil pasan a filas compactas.
-- El naranja se reserva para acciones primarias, enlaces activos y foco; los
-  estados de ticket usan etiquetas con texto y contraste por tema.
-- Formularios usan controles de 44 px como objetivo, labels persistentes,
-  errores asociados y acciones agrupadas. Login y dashboard comparten los
-  mismos tokens, radios y ritmo de espaciado.
+- Total autorizado de sus propios tickets y lista reciente.
+- Acceso a crear ticket y a sus solicitudes.
+- Conservar cualquier desglose ya implementado; no simular indicadores adicionales.
+
+### Exactitud
+
+- Mantener `data.total` o el agregado completo autorizado; nunca sustituirlo por `items.length` de una página.
+- No descargar todos los tickets para construir indicadores.
+- No cambiar consultas, API, SQL o permisos como parte del rediseño.
+- Conservar estados de error y vacío. Añadir carga solo en vistas que realmente carguen de forma asíncrona.
+
+## 9. Mi perfil
+
+- Conservar `/dashboard/perfil`, su protección y los datos reales desde Auth y el perfil existente.
+- Mostrar nombre, correo, rol, área y estado con etiquetas claras.
+- Vista de consulta: sin formularios de edición ni botones sin operación.
+- Contenedor de lectura de aproximadamente 800 px, alineado al inicio del contenido.
+- Datos en dos columnas en escritorio y una en móvil; permitir ajuste de correos largos.
+- «Mi cuenta» debe abrir esta vista desde todas las páginas del shell.
+
+## 10. Responsive
+
+- Desde 1100 px: navegación horizontal completa si cabe.
+- Por debajo de ese ancho, o antes si el contenido no cabe: mostrar logo, acción principal cuando haya espacio y botón de menú.
+- El menú móvil es desplegable bajo la cabecera o un panel temporal; no un sidebar permanente.
+- Preservar los mismos enlaces y permisos; cerrar el menú al navegar y permitir uso por teclado.
+- En pantallas estrechas, mover «Crear ticket» al menú si es necesario, conservando acceso claro a la acción.
+- Objetivos táctiles de al menos 44 px en móvil y sin recortar etiquetas.
+- No reducir texto para hacer caber artificialmente la navegación.
+
+## 11. Pie de página
+
+- Texto centrado y discreto, tamaño 12 px y padding vertical 20 px.
+- Contenido: «© {año actual} SACOS PISCO S.A.C. | Todos los derechos reservados.»
+- Color secundario con contraste suficiente en ambos temas.
+- No añadir enlaces legales sin páginas reales.
+
+## 12. Componentes y restricciones técnicas
+
+- Reutilizar Astro, Tailwind y `@lucide/astro` ya instalados.
+- Iconos de 16–20 px, grosor coherente; decorativos con `aria-hidden`, botones de solo icono con nombre accesible.
+- Extraer componentes reutilizables para cabecera, navegación, cuenta, pie y secciones cuando sea útil.
+- Centralizar tokens de color y evitar estilos duplicados o reglas antiguas de sidebar que sigan afectando al layout.
+- Conservar autenticación, cierre de sesión, persistencia del tema, navegación y lógica de negocio existentes.
+- No modificar API, SQL, infraestructura ni dependencias. No implementar módulos nuevos.
+
+## 13. Primera entrega y verificación
+
+Primera etapa: AppShell compartido, Inicio de los tres roles y adaptación de Mi perfil al nuevo shell. Las demás páginas deben seguir funcionando dentro del shell sin una reforma interna extensa.
+
+1. Leer AGENTS.md, esta especificación y los componentes actuales.
+2. Implementar la nueva estructura horizontal y retirar la estructura lateral anterior.
+3. Aplicar la presentación a Inicio y Mi perfil conservando su funcionalidad.
+4. Ejecutar `npm run check`, `npm run build` y `git diff --check`.
+5. Si hay navegador y sesiones disponibles, revisar escritorio y móvil, temas claro y oscuro, menú, cuenta y cierre de sesión. No solicitar ni imprimir credenciales.
+6. Probar con sesiones reales los tres roles cuando estén disponibles. Las condiciones de código no sustituyen esta prueba; declarar lo pendiente.
+7. Entregar resumen de cambios, archivos modificados, resultados reales y revisiones pendientes.
+
+Sin commit ni push. Detener la extensión visual a otras pantallas después de esta primera entrega para revisar el resultado.
+
+## 14. Criterios de aceptación
+
+- No aparece sidebar persistente ni queda un espacio lateral vacío.
+- Se reconoce la referencia por sus dos barras superiores, logo, navegación horizontal, naranja y fondo gris.
+- Todos los enlaces tienen destinos reales y respetan los permisos actuales.
+- Mi cuenta abre el perfil real; los dashboards conservan sus datos y totales.
+- El contenido comienza cerca de la cabecera, con márgenes consistentes y sin el gran vacío central de la referencia.
+- Navegación, tema, cierre de sesión y creación de tickets siguen funcionando.
+- No hay controles decorativos sin función ni módulos copiados de la imagen.
+- El resultado funciona en móvil y conserva legibilidad en ambos temas.
+- Check y build pasan, o se informa el error real sin afirmar validaciones no ejecutadas.

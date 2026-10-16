@@ -1,6 +1,8 @@
 ---
 import AppShell from '@/components/layout/AppShell.astro';
 import Layout from '@/layouts/Layout.astro';
+import TableFrame from '@/components/ui/TableFrame.astro';
+import TablePagination from '@/components/ui/TablePagination.astro';
 import { getAppAuthContext } from '@/lib/auth/server';
 import { getSupportTickets, type TicketListItem } from '@/lib/tickets/api';
 import { applyResponseHeaders } from '@/lib/supabase/server';
@@ -40,7 +42,6 @@ if (canAccess) {
 	}
 }
 
-const totalPages = Math.max(1, Math.ceil(total / pageSize));
 const formatDate = (value: string) => new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Lima' }).format(new Date(value));
 const statusStyles: Record<string, string> = {
 	ABIERTO: 'bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-200',
@@ -64,19 +65,14 @@ applyResponseHeaders(Astro.response, responseHeaders);
 				{successMessage && <p class="mb-5 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200" role="status">{successMessage}</p>}
 				{errorMessage && <p class="mb-5 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/60 dark:text-red-200" role="alert">{errorMessage}</p>}
 				{tickets.length > 0 ? (
-					<>
-						<div class="overflow-x-auto rounded-2xl bg-surface shadow-sm ring-1 ring-black/5 dark:ring-white/10">
-							<table class="min-w-[760px] w-full border-collapse text-left text-sm">
+					<TableFrame title={tab === 'mine' ? 'Asignados a mí' : 'Sin asignar'} total={total}>
+						<table class="data-table min-w-[760px]">
 								<caption class="sr-only">Tickets de la bandeja</caption>
-								<thead class="border-b border-border bg-surface-muted text-xs uppercase tracking-wide text-text-muted"><tr><th class="px-5 py-4 font-semibold" scope="col">Código</th><th class="px-5 py-4 font-semibold" scope="col">Título</th><th class="px-5 py-4 font-semibold" scope="col">Estado</th><th class="px-5 py-4 font-semibold" scope="col">Fecha</th><th class="px-5 py-4 font-semibold" scope="col"><span class="sr-only">Acción</span></th></tr></thead>
-								<tbody>{tickets.map((ticket) => <tr class="border-b border-border last:border-0"><td class="px-5 py-4 font-semibold text-primary"><a href={`/dashboard/tickets/${ticket.id}`}>{ticket.codigo}</a></td><td class="px-5 py-4 font-medium text-text">{ticket.titulo}</td><td class="px-5 py-4"><span class={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${statusStyles[ticket.estado] ?? 'bg-surface-muted text-text-muted'}`}>{ticket.estado.replaceAll('_', ' ')}</span></td><td class="px-5 py-4 text-text-muted">{formatDate(ticket.created_at)}</td><td class="px-5 py-4 text-right">{tab === 'unassigned' && auth.profile.rol_codigo === 'TECNICO' && <form action="/dashboard/soporte/tomar" method="POST" data-take-form><input type="hidden" name="ticket_id" value={ticket.id} /><input type="hidden" name="tab" value={tab} /><button class="inline-flex min-h-10 items-center rounded-lg bg-primary px-3 text-sm font-semibold text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60" type="submit">Tomar ticket</button></form>}</td></tr>)}</tbody>
-							</table>
-						</div>
-						<nav class="mt-5 flex flex-col items-start justify-between gap-3 text-sm text-text-muted sm:flex-row sm:items-center" aria-label="Paginación de la bandeja">
-							<span>Página {page} de {totalPages}</span>
-							<div class="flex gap-2">{page > 1 && <a class="inline-flex min-h-10 items-center rounded-lg border border-border bg-surface px-3 text-sm font-semibold text-text hover:bg-surface-muted" href={`/dashboard/soporte?tab=${tab}&page=${page - 1}`}>Anterior</a>}{page < totalPages && <a class="inline-flex min-h-10 items-center rounded-lg border border-border bg-surface px-3 text-sm font-semibold text-text hover:bg-surface-muted" href={`/dashboard/soporte?tab=${tab}&page=${page + 1}`}>Siguiente</a>}</div>
-						</nav>
-					</>
+								<thead><tr><th scope="col">Código</th><th scope="col">Título</th><th scope="col">Estado</th><th scope="col">Fecha</th><th scope="col"><span class="sr-only">Acción</span></th></tr></thead>
+								<tbody>{tickets.map((ticket) => <tr><td class="font-semibold text-primary"><a href={`/dashboard/tickets/${ticket.id}`}>{ticket.codigo}</a></td><td class="font-medium text-text">{ticket.titulo}</td><td><span class={`inline-flex rounded-control px-2 py-1 text-xs font-semibold ${statusStyles[ticket.estado] ?? 'bg-surface-muted text-text-muted'}`}>{ticket.estado.replaceAll('_', ' ')}</span></td><td class="text-text-muted">{formatDate(ticket.created_at)}</td><td class="text-right">{tab === 'unassigned' && auth.profile.rol_codigo === 'TECNICO' && <form action="/dashboard/soporte/tomar" method="POST" data-take-form><input type="hidden" name="ticket_id" value={ticket.id} /><input type="hidden" name="tab" value={tab} /><button class="inline-flex min-h-10 items-center rounded-control bg-primary px-3 text-sm font-semibold text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60" type="submit">Tomar ticket</button></form>}</td></tr>)}</tbody>
+						</table>
+						<TablePagination slot="pagination" page={page} total={total} pageSize={pageSize} href="/dashboard/soporte" query={`tab=${tab}`} />
+					</TableFrame>
 				) : <section class="rounded-2xl bg-surface-muted p-10 text-center"><h3 class="text-lg font-bold text-text">No hay tickets en esta pestaña</h3><p class="mt-2 text-text-muted">La bandeja no tiene casos para mostrar.</p></section>}
 			</>
 		) : (
