@@ -1,0 +1,64 @@
+---
+import { ArrowLeft } from "@lucide/astro";
+import AppFooter from "@/components/layout/AppFooter.astro";
+import Layout from "@/layouts/Layout.astro";
+import { brand } from "@/lib/config/brand";
+
+Astro.response.status = 404;
+---
+
+<Layout title="Página no encontrada">
+  <div class="flex min-h-svh flex-col bg-background text-text">
+    <main
+      class="flex flex-1 items-center justify-center px-6 py-16"
+      aria-labelledby="not-found-title"
+    >
+      <section class="w-full max-w-lg text-center">
+        <a
+          class="inline-flex w-44 rounded-control focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus"
+          href="/"
+          aria-label={`${brand.company}: volver al inicio`}
+        >
+          <img
+            class="h-auto w-full object-contain"
+            src={brand.logoSrc}
+            alt={brand.logoAlt}
+            width="180"
+            height="80"
+          />
+        </a>
+
+        <div class="mt-10 border-y border-border py-8 sm:py-10">
+          <p
+            class="text-8xl font-bold leading-none tracking-tight text-primary sm:text-9xl"
+            aria-hidden="true"
+          >
+            404
+          </p>
+
+          <h1
+            id="not-found-title"
+            class="mt-6 text-2xl font-bold tracking-tight text-text sm:text-3xl"
+          >
+            Página no encontrada
+          </h1>
+
+          <p class="mx-auto mt-3 max-w-sm text-sm leading-6 text-text-muted">
+            La dirección que buscas no existe o ha cambiado. Revisa el enlace o
+            vuelve al inicio.
+          </p>
+        </div>
+
+        <a
+          class="mt-8 inline-flex min-h-11 items-center justify-center gap-2 rounded-control bg-primary px-5 py-2.5 text-sm font-semibold text-on-primary transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+          href="/"
+        >
+          <ArrowLeft size={18} aria-hidden="true" />
+          Volver al inicio
+        </a>
+      </section>
+    </main>
+
+    <AppFooter />
+  </div>
+</Layout>
