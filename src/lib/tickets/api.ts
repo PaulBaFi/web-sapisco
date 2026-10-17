@@ -26,15 +26,19 @@ export type TicketDetail = TicketListItem & {
 export type TicketHistory = {
 	id: string;
 	actor_id: string | null;
+	actor_nombre: string | null;
 	evento: string;
 	estado_anterior: string | null;
 	estado_nuevo: string | null;
 	prioridad_anterior: string | null;
 	prioridad_nueva: string | null;
 	tecnico_anterior: string | null;
+	tecnico_anterior_nombre: string | null;
 	tecnico_nuevo: string | null;
+	tecnico_nuevo_nombre: string | null;
 	detalle: string | null;
 	created_at: string;
+	tecnico_actual_nombre: string | null;
 };
 
 type ApiResult<T> = { status: number; data: T | null };

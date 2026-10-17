@@ -47,14 +47,13 @@ async function main() {
 	const categoryId=category.data?.[0]?.id;
 	if(!categoryId) throw new Error('No hay categoría activa Otros.');
 
-	const assignedId=await createTicket(config,requester,categoryId,'reasignacion');
+  const assignedId=await createTicket(config,requester,categoryId,'asignacion-inicial');
 	const firstAssign=await api(apiConfig,admin.token,`/tickets/${assignedId}/asignar`,{method:'POST',body:JSON.stringify({tecnico_id:techOne.userId})});
 	const afterFirst=await ticketState(config,admin.token,assignedId);
 	const firstDate=afterFirst.ticket?.fecha_primera_atencion;
-	const reassign=await api(apiConfig,admin.token,`/tickets/${assignedId}/asignar`,{method:'POST',body:JSON.stringify({tecnico_id:techTwo.userId,tecnico_actual_id:techOne.userId})});
-	const afterReassign=await ticketState(config,admin.token,assignedId);
-	const sameTech=await api(apiConfig,admin.token,`/tickets/${assignedId}/asignar`,{method:'POST',body:JSON.stringify({tecnico_id:techTwo.userId})});
-	report('asignacion_reasignacion',{firstAssign:firstAssign.status,reassign:reassign.status,sameTech:sameTech.status,estado:afterReassign.ticket?.estado,tecnicoFinalEsSegundo:afterReassign.ticket?.tecnico_id===techTwo.userId,primeraAtencionConservada:firstDate===afterReassign.ticket?.fecha_primera_atencion,actorAdminEnHistorial:afterReassign.history.filter((row)=>row.evento==='TECNICO'&&row.actor_id===admin.userId).length>=2});
+  const reassignment=await api(apiConfig,admin.token,`/tickets/${assignedId}/asignar`,{method:'POST',body:JSON.stringify({tecnico_id:techTwo.userId,tecnico_actual_id:techOne.userId})});
+  const afterAssignment=await ticketState(config,admin.token,assignedId);
+  report('asignacion_inicial',{firstAssign:firstAssign.status,reassignmentBlocked:reassignment.status===409,estado:afterAssignment.ticket?.estado,tecnicoConservado:afterAssignment.ticket?.tecnico_id===techOne.userId,primeraAtencionConservada:firstDate===afterAssignment.ticket?.fecha_primera_atencion,actorAdminEnHistorial:afterAssignment.history.some((row)=>row.evento==='TECNICO'&&row.actor_id===admin.userId)});
 
 	const concurrentId=await createTicket(config,requester,categoryId,'concurrent-assignment');
 	const concurrent=await Promise.all([api(apiConfig,admin.token,`/tickets/${concurrentId}/asignar`,{method:'POST',body:JSON.stringify({tecnico_id:techOne.userId})}),api(apiConfig,admin.token,`/tickets/${concurrentId}/asignar`,{method:'POST',body:JSON.stringify({tecnico_id:techTwo.userId})})]);

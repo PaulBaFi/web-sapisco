@@ -267,11 +267,7 @@ app.get('/tickets/:id', requireAuth, async (request: AuthenticatedRequest, respo
 		const [categoryResult, areaResult, historyResult] = await Promise.all([
 			supabase.from('categorias').select('nombre').eq('id', ticket.categoria_id).maybeSingle(),
 			supabase.from('areas').select('nombre').eq('id', ticket.area_id).maybeSingle(),
-			supabase
-				.from('historial_ticket')
-				.select('id,actor_id,evento,estado_anterior,estado_nuevo,prioridad_anterior,prioridad_nueva,tecnico_anterior,tecnico_nuevo,detalle,created_at')
-				.eq('ticket_id', ticketId)
-				.order('created_at', { ascending: true }),
+			supabase.rpc('obtener_historial_ticket', { p_ticket_id: ticketId }),
 		]);
 
 		if (historyResult.error) {
@@ -331,7 +327,7 @@ app.post('/tickets/:id/asignar', requireAuth, async (request: AuthenticatedReque
 		const {supabase,profile}=authOf(request);
 		if(profile.rol_codigo!=='ADMIN'){response.status(403).json({error:'Solo un administrador puede asignar tickets.'});return;}
 		const {data,error}=await supabase.rpc('asignar_ticket_controlado',{p_ticket_id:ticketId,p_tecnico_id:input.data.tecnico_id,p_tecnico_actual_id:input.data.tecnico_actual_id});
-		if(error){const status=error.code==='42501'?403:error.code==='P0002'?409:400;response.status(status).json({error:status===403?'No tienes permiso para asignar este ticket.':status===409?'El ticket ya no está disponible.':'No se pudo asignar el ticket.'});return;}
+		if(error){const status=error.code==='42501'?403:error.code==='P0002'?409:400;response.status(status).json({error:status===403?'No tienes permiso para asignar este ticket.':status===409?'El ticket ya tiene un técnico asignado':'No se pudo asignar el ticket.'});return;}
 		response.json({ticket:Array.isArray(data)?data[0]:data});
 	} catch { response.status(503).json({error:'No se pudo asignar el ticket.'}); }
 });

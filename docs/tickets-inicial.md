@@ -146,14 +146,20 @@ Aplicar después de las migraciones de ciclo:
 supabase/migrations/20261011000700_assignment_cancellation.sql
 ```
 
-Para proteger reasignaciones concurrentes, aplicar después:
+La protección de asignación inicial y el historial legible se completan con la
+migración posterior:
 
 ```text
 supabase/migrations/20261011000800_assignment_concurrency_guard.sql
+supabase/migrations/20261016000600_initial_assignment_history.sql
 ```
 
-La reasignación usa el técnico actual esperado como control optimista; dos
-solicitudes que parten del mismo valor producen un único ganador.
+El MVP solo permite asignar tickets sin técnico. La reasignación queda fuera
+del alcance: el backend y la función SQL rechazan sobrescribir un técnico
+existente, incluso si se envía una solicitud directa. La comprobación y la
+asignación inicial ocurren en una única actualización SQL; una toma simultánea
+desde Soporte solo puede tener un ganador y el conflicto informa que el ticket
+ya tiene un técnico asignado.
 
 Después reconstruir:
 
@@ -162,9 +168,10 @@ docker compose up --build -d --force-recreate tickets
 ```
 
 La asignación se realiza con `POST /tickets/:id/asignar` y exige un técnico
-activo. La cancelación usa `POST /tickets/:id/cancelar` y exige motivo. Ambas
-operaciones son atómicas, conservan las escrituras directas bloqueadas y
-registran el actor mediante el trigger de historial.
+activo; el selector solo aparece para estados `ABIERTO` y `EN_PROGRESO` sin
+técnico. La cancelación usa `POST /tickets/:id/cancelar` y exige motivo.
+Ambas operaciones conservan las escrituras directas bloqueadas y registran el
+actor mediante el trigger de historial.
 
 Después reconstruir la API:
 
@@ -186,8 +193,9 @@ anteriores. Si la migración no está aplicada, se detiene antes de crear datos.
 Preparado en el código: API autenticada, operación SQL controlada, páginas de
 listado/alta/detalle y comprobación independiente. La configuración ausente de
 la API se corrigió cargando `services/tickets/.env.local` mediante Compose.
-La migración nueva quedó aplicada en Supabase, como demuestra la operación
-controlada usada por las pruebas.
+La migración `20261016000600_initial_assignment_history.sql` queda preparada
+para aplicarse mediante el procedimiento autorizado del entorno; esta tarea no
+ejecuta SQL remoto.
 
 Sí se comprobó realmente:
 
@@ -202,7 +210,7 @@ Sí se comprobó realmente:
   falsificación de identidad, validación y categorías correctas;
 - `rls-check.mjs`: 24/24 comprobaciones correctas, incluyendo la operación
   controlada, estado `ABIERTO`, técnico nulo e historial con actor correcto;
-- asignación, reasignación, cancelación y concurrencia: comprobadas con
+- asignación inicial, cancelación y concurrencia: comprobadas con
   tickets nuevos;
 - ADMIN activo: RPC y `GET /technicians` devolvieron dos técnicos y solo
   `id`, `nombre`, `area_id`;

@@ -1,149 +1,146 @@
-# Dashboard gerencial de ADMIN
+# Dashboard y reportes ADMIN
 
-## Inicio ADMIN actual
+## 1. Inicio ADMIN mensual
 
-Inicio usa `GET /reports/admin-home` y calcula automáticamente el mes
-calendario actual en `America/Lima`, sin filtros de usuario:
+El Inicio ADMIN obtiene sus datos exclusivamente de:
 
-- **Creados:** `created_at` dentro del mes.
-- **Resueltos:** última resolución registrada por ticket dentro del mes.
-- **Cancelados:** último evento de cancelación dentro del mes.
-- **Vigentes:** tickets actualmente `ABIERTO` o `EN_PROGRESO`, sin importar su
-  mes de creación; se muestran como «Al momento».
-- **Primera atención:** promedio de `fecha_primera_atencion - created_at` cuando
-  la primera atención ocurre en el mes, con cantidad de casos válidos.
+- `GET /reports/admin-home` en `services/reports/src/server.ts`.
+- `public.obtener_inicio_admin(date,date)` en
+  `supabase/migrations/20261016000300_admin_home_month.sql`.
 
-Incluye top 5 de responsables de resolución desde historial, dona de estado
-actual de tickets creados en el mes y evolución diaria de creados/resueltos.
-Las reaperturas no duplican una resolución: se usa la última resolución del
-ticket en el periodo. Fechas faltantes no se convierten en cero y los títulos
-que parezcan pruebas no se excluyen porque no existe una marca fiable.
+`/reports/admin-dashboard` y `obtener_dashboard_admin` pertenecen a una
+versión anterior y no son fuentes del Inicio actual.
 
-## Reportes implementados
+El periodo se calcula en servidor desde el primer día del mes calendario hasta
+el momento de consulta, interpretado en `America/Lima`. No hay filtros de área
+ni selectores de periodo en Inicio.
 
-Actualmente están implementados **Incidencias** y **Vigentes**. Resoluciones,
-Cancelaciones y Primera atención permanecen pendientes y no deben presentarse
-como disponibles.
+### KPIs actuales
 
-**Incidencias** requiere fechas de creación, permite filtros opcionales,
-pagina a 10 filas y exporta todas las filas autorizadas hasta 5000. **Vigentes**
-usa fecha de corte de servidor, filtra el estado actual y conserva el corte en
-la tabla y exportaciones; ordena por prioridad, antigüedad e ID.
+1. **Creados:** tickets cuyo `created_at` cae dentro del mes.
+2. **Resueltos:** tickets distintos con un evento histórico `ESTADO →
+   RESUELTO` dentro del mes; se usa la última resolución mensual de cada
+   ticket.
+3. **Cancelados:** tickets distintos con el último evento histórico
+   `ESTADO → CANCELADO` dentro del mes.
+4. **Vigentes — Al momento:** tickets cuyo estado actual es `ABIERTO` o
+   `EN_PROGRESO`, sin importar cuándo fueron creados.
+5. **Promedio de primera atención:** `fecha_primera_atencion - created_at`
+   cuando la primera atención ocurre dentro del mes y ambas fechas son
+   válidas. Se muestran minutos y cantidad de casos; sin casos se muestra
+   `Sin datos`. Mide inicio de atención por toma/asignación, no respuesta a un
+   mensaje.
 
-## Fuentes y fórmulas
+La reapertura conserva el evento histórico anterior, aunque la función de
+reapertura limpie `fecha_resolucion` del estado actual. Por eso el KPI de
+resueltos usa el historial y no el campo vigente de la tabla. No se usa
+`updated_at` como sustituto y no se excluyen títulos que parezcan pruebas,
+porque no existe una marca fiable para identificarlos.
 
-El dashboard usa el endpoint `GET /reports/admin-dashboard`, protegido por el
-mismo middleware que exige sesión, usuario activo y rol `ADMIN`. El agregado se
-calcula en PostgreSQL mediante `public.obtener_dashboard_admin`; no descarga la
-base ni cuenta elementos de una página.
+### Gráficos actuales
 
-La página completa de Reportes usa `obtener_reporte_admin_detalle` para unificar
-filtros, KPIs, gráficos y detalle. Sus exportaciones pasan por la ruta SSR
-`/dashboard/reportes/export`, que conserva el token en el servidor y expone
-solo los archivos resultantes.
+- **Top 5 responsables de resolución:** nombres del actor del evento histórico
+  de resolución y cantidad de tickets distintos; máximo cinco, ordenados
+  descendentemente. No representa productividad ni considera por sí solo la
+  complejidad de los casos.
+- **Estado actual de tickets creados en el mes:** dona con `ABIERTO`,
+  `EN_PROGRESO`, `RESUELTO`, `CERRADO` y `CANCELADO`. La leyenda puede mostrar
+  cantidad y porcentaje respecto del total creado en el mes.
+- **Evolución diaria de tickets:** series de creados por `created_at` y
+  resueltos por la última resolución histórica mensual. Incluye días con cero;
+  una resolución puede corresponder a un ticket creado antes del mes. Es
+  actividad observada, no una predicción, ahorro ni tendencia empresarial.
 
-La interfaz actual presenta las pestañas **Incidencias** y **Vigentes**. Cada
-una conserva sus filtros pertinentes, muestra una vista previa de 10 filas y
-exige generar el resultado antes de exportar. Resoluciones, Cancelaciones y
-Primera atención permanecen pendientes y no deben presentarse como disponibles.
+Los gráficos se renderizan en `src/components/reports/AdminHomeCharts.tsx` con
+Recharts y se hidratan solo para ADMIN. Incluyen tooltips y alternativa textual
+accesible.
 
-| Indicador | Fórmula y fecha | Filtro |
-| --- | --- | --- |
-| Pendientes actuales | `estado IN ('ABIERTO','EN_PROGRESO')` | Fotografía actual; aplica área, no periodo |
-| Sin asignar | Pendientes actuales con `tecnico_id IS NULL` | Fotografía actual; aplica área, no periodo |
-| Antigüedad máxima | `now() - min(created_at)` entre pendientes actuales | Fotografía actual; America/Lima para presentación |
-| Primera atención | `fecha_primera_atencion - created_at` cuando ambas existen y el resultado no es negativo | Tickets creados en el periodo y área seleccionados |
-| Resolución | `fecha_resolucion - created_at` cuando el estado actual es RESUELTO/CERRADO y las fechas son válidas | Tickets creados en el periodo y área seleccionados |
-| Creados por semana | Agrupa `created_at` convertido a America/Lima | Actividad del periodo y área |
-| Resueltos por semana | Agrupa `fecha_resolucion` vigente convertido a America/Lima | Actividad del periodo y área; excluye cancelados |
-| Por área/categoría | Conteo de tickets por `area_id`/`categoria_id` | Tickets creados en el periodo y área |
-| Carga por técnico | Pendientes actuales agrupados por `tecnico_id`, con `Sin asignar` | Fotografía actual; aplica área |
+## 2. Reporte Incidencias
 
-Los promedios muestran minutos y cantidad de casos. Si no hay casos con fechas
-válidas, se muestra «Sin casos», no cero. La resolución anterior no se suma al
-reabrir: `reabrir_ticket_controlado` limpia `resolucion` y
-`fecha_resolucion`, por lo que el cálculo representa la resolución vigente.
-Una nueva resolución posterior a la reapertura se contabiliza cuando vuelve a
-estar vigente.
+Fuente: `GET /reports/admin-incidencias` y
+`public.obtener_reporte_incidencias_admin`.
 
-## Filtros y tabla de atención
+- Fechas obligatorias de creación, con día final completo en `America/Lima`.
+- Filtros opcionales: área, estado, categoría y prioridad.
+- Orden: `created_at` descendente y luego ID.
+- Paginación server-side de 10 filas; el total procede del agregado completo.
+- Columnas: código, título, creación, solicitante, área, categoría, prioridad,
+  estado actual y técnico actual.
+- Exportaciones: `/reports/admin-incidencias.xlsx` y `.pdf`, con todos los
+  registros autorizados hasta 5000. Si se supera el límite, se rechaza y se
+  solicitan filtros adicionales.
 
-`desde` y `hasta` son fechas inclusivas interpretadas como límites de día en
-`America/Lima`; el periodo afecta actividad, promedios y distribuciones, pero
-no oculta los pendientes actuales. `area_id` se aplica a ambos grupos.
+## 3. Reporte Vigentes
 
-La tabla «Tickets que requieren atención» usa solo pendientes actuales y ordena
-por prioridad (`alta`, `media`, `baja`), ausencia de asignación y antigüedad
-ascendente (`created_at`). Muestra hasta 25 casos para mantener la respuesta
-acotada; el KPI y los agregados no tienen ese límite.
+Fuente: `GET /reports/admin-vigentes` y
+`public.obtener_reporte_vigentes_admin`.
 
-No existe una marca de origen que identifique tickets de pruebas técnicas. Los
-títulos no se filtran por texto ni se excluyen: cualquier revisión de esos
-registros debe usar una señal de datos fiable futura, no coincidencias
-arbitrarias.
+- No requiere fechas de creación.
+- Fecha de corte generada por el servidor y conservada en la vista y
+  exportaciones; no es un snapshot persistente.
+- Filtros opcionales: área, técnico, `Sin asignar`, prioridad y estado
+  `ABIERTO`/`EN_PROGRESO`.
+- Orden: prioridad alta, media, baja; luego antigüedad descendente y después
+  ID.
+- Columnas: código, título, creación, área, prioridad, estado, técnico y
+  antigüedad en horas.
+- Paginación server-side de 10 filas y gráfico de cantidad por prioridad sobre
+  todo el conjunto filtrado.
+- Exportaciones: `/reports/admin-vigentes.xlsx` y `.pdf`, con todas las filas
+  autorizadas hasta 5000 y el mismo corte temporal.
 
-## Presentación y limitaciones
+## 4. Exportaciones y formato corporativo
 
-Los gráficos principales se renderizan con `src/components/reports/AdminDashboardCharts.tsx`
-usando Recharts, hidratado únicamente en el dashboard ADMIN. Incluyen ejes,
-leyendas, tooltips, unidades y una lista textual equivalente para accesibilidad.
-Las áreas,
-categorías y técnicos se calculan con los datos disponibles; no se presentan
-porcentajes, SLA, productividad, tendencias ni ahorros.
+La ruta web `/dashboard/reportes/export` autentica al usuario ADMIN y reenvía
+la petición al endpoint de Reports sin exponer el token al navegador.
 
-La primera atención se basa en `fecha_primera_atencion`, que solo se registra
-al tomar/asignar un ticket. La resolución se basa en `fecha_resolucion`; no se
-usa `updated_at` como sustituto. Los tickets antiguos sin esas fechas quedan
-fuera del promedio y su cantidad se refleja en `cases`.
+Excel y PDF usan `services/reports/src/admin-report.ts`:
 
-## Verificación
+- Logo real: `services/reports/assets/logo.png`, copiado por ambos Dockerfiles.
+- Encabezado con SACOS PISCO S.A.C., “Gestión de incidencias TI”, título,
+  periodo/corte, filtros, generación y total.
+- Paleta blanca, gris carbón, gris claro y naranja; tabla horizontal con
+  encabezados repetidos, filas alternadas, fechas/números tipados y autofiltro
+  en Excel.
+- PDF A4 horizontal, tabla paginada, encabezados repetidos, pie con número de
+  página y textos ajustados para columnas largas.
+- Excel escapa textos que comienzan con `=`, `+`, `-` o `@` para evitar
+  fórmulas inyectadas.
+- No se exportan tokens, credenciales ni sesiones. El límite de 5000 se aplica
+  antes de crear el archivo y no hay truncamiento silencioso.
 
-La validación debe contrastar el RPC con consultas de control locales:
+## 5. Seguridad y limitaciones
 
-```sql
-select count(*) from public.tickets where estado in ('ABIERTO', 'EN_PROGRESO');
-select count(*) from public.tickets where estado in ('ABIERTO', 'EN_PROGRESO') and tecnico_id is null;
-select avg(extract(epoch from (fecha_primera_atencion - created_at)) / 60)
-from public.tickets
-where fecha_primera_atencion is not null and fecha_primera_atencion >= created_at;
-select avg(extract(epoch from (fecha_resolucion - created_at)) / 60)
-from public.tickets
-where estado in ('RESUELTO', 'CERRADO')
-  and fecha_resolucion is not null and fecha_resolucion >= created_at;
-```
+- Cada endpoint Reports usa `requireAdmin`, valida token con `auth.getUser()` y
+  comprueba perfil activo con rol `ADMIN`.
+- Cada RPC es `SECURITY DEFINER`, fija `search_path`, verifica ADMIN y solo
+  concede ejecución a `authenticated` además de los permisos internos del
+  entorno Supabase.
+- El dashboard no consulta todos los tickets en el navegador: recibe
+  agregados calculados en PostgreSQL.
+- El historial permite atribuir resoluciones/cancelaciones cuando existe el
+  evento y su actor. Los registros sin actor se conservan, pero no se inventa
+  una persona.
+- Resoluciones, Cancelaciones y Primera atención continúan pendientes como
+  pestañas de Reportes; sus consultas no deben presentarse como implementadas.
+- No se afirma SLA, productividad, ahorro, satisfacción ni gratuidad.
+- No existe congelación de datos: un corte se conserva como parámetro del
+  resultado, pero una exportación posterior consulta el estado que exista en
+  ese momento.
 
-La comprobación de entorno real requiere aplicar la migración y ejecutar el
-endpoint con una sesión ADMIN; no se usan credenciales de producción en las
-pruebas locales.
+## 6. Evidencias y pruebas pendientes
 
-### Verificación local ejecutada
+| Funcionalidad | Evidencia capturada | Qué demuestra | Pendiente/limitación |
+| --- | --- | --- | --- |
+| Inicio ADMIN | RPC local y controles de Recovery; KPIs históricos registrados | Fórmulas y estructura del agregado | Sesión cloud y revisión visual en navegador |
+| Incidencias | JSON, paginación, filtros y exportaciones locales | Total, columnas y autorización ADMIN | Revisión visual final de Excel/PDF |
+| Vigentes | JSON, paginación, prioridades y exportaciones locales | Corte, total y orden | Revisión visual final de Excel/PDF |
+| PDF/Excel | HTTP 200, firmas y tamaños en pruebas anteriores | Archivos generados | Abrir manualmente todas las páginas y hojas |
+| Remote RPC | Inspección read-only de `obtener_inicio_admin(date,date)` | Función, firma, `SECURITY DEFINER`, ADMIN y America/Lima | El remoto no tiene historial de migraciones registrado |
+| Recovery | Conteos, FK, secuencias, funciones, triggers y RLS | Restauración aislada del negocio | No recupera automáticamente Auth, contraseñas, sesiones ni Storage |
+| CI | Workflow definido para PR y `main` | Check/build/imágenes en GitHub | Ejecución visible de GitHub pendiente si no está publicada |
+| Terraform | Importación y plan sin cambios | Configuración importada sin crear proyectos | Estado remoto protegido pendiente |
 
-Se aplicó `20261015000100_admin_dashboard.sql` únicamente en
-`supabase-recovery` (`127.0.0.1:55422`) y se ejecutó el RPC dentro de una
-transacción revertida, simulando los claims de un ADMIN local. El RPC devolvió:
-
-- pendientes: **15**;
-- sin asignar: **6**;
-- primera atención: **63.44 minutos**, **14 casos**;
-- resolución vigente: **0.12 minutos**, **3 casos**.
-
-Las consultas de control devolvieron respectivamente **15**, **6**, **14** y
-**3** para esos mismos conteos. No se ejecutó contra producción y la
-transacción de control terminó con `ROLLBACK`.
-
-## Exportaciones
-
-- Excel genera las hojas `Resumen` y `Detalle`, con encabezados filtrables,
-  fechas/números como tipos de Excel y todos los registros autorizados hasta
-  un límite explícito de 5000.
-- Las columnas de `Detalle` varían según el reporte seleccionado; la vista
-  previa y el XLSX comparten el mismo conjunto completo autorizado.
-- PDF genera resumen ejecutivo, indicadores, barras resumidas y una tabla
-  compacta de detalle. El XLSX es la exportación completa; el PDF limita la
-  tabla visible para mantener la legibilidad y lo comunica en el documento.
-- Textos que comienzan con `=`, `+`, `-` o `@` se escapan antes de entrar a
-  celdas para evitar fórmulas inyectadas.
-- Validación local: JSON `200` con 26 detalles, XLSX `200` de 9389 bytes con
-  firma ZIP `PK`, y PDF `200` de 3122 bytes con firma `%PDF`.
-- `exceljs` queda protegido con un override de `uuid@11.1.1`; la auditoría del
-  servicio reports terminó sin vulnerabilidades.
+Los valores históricos `15`, `6`, `63.44` y `0.12` corresponden a pruebas de
+una versión anterior del dashboard y no se presentan como evidencia del
+resumen mensual actual.
